@@ -141,6 +141,7 @@ function endSearch(job) {
     $('featuresPanel').open = previous.panel;
   }
   searchJob = null;
+  job.applyChanges?.();
   job.controller?.abort();
   job.queue?.waiters.splice(0).forEach(wake => wake());
   loader(false);
@@ -180,8 +181,14 @@ async function commitSearch(job, data) {
   if (document.activeElement === $('cancel')) $('results').focus();
   $('cancel').disabled = true;
   const { tags, ...report } = data;
-  if (job.previousFilters) Object.assign(report, readDealInputs(), { excl, features: readFeatures(), packs: $('packs').checked });
-  if (Object.keys(report).length) await withProfileLock(() => chrome.storage.local.set(report));
+  const writeReport = () => withProfileLock(() => chrome.storage.local.set(report));
+  if (job.previousFilters) {
+    await withSettingsLock(() => {
+      const filters = { ...readDealInputs(), excl, features: readFeatures(), packs: $('packs').checked };
+      for (const k of Object.keys(filters)) if (!job.pendingSettings?.[k]) report[k] = filters[k];
+      return writeReport();
+    });
+  } else if (Object.keys(report).length) await writeReport();
   job.committed = true;
   try { await chrome.storage.local.set({ ...job.staged, tags }); }
   catch (error) { await logErr(error, 'caché de la búsqueda'); }
@@ -594,12 +601,17 @@ function updateSetting(key, fallback, update) {
   });
 }
 function setupFeatures(data) {
-  function change() {
+  function change(key) {
     const features = readFeatures();
     setFeatures(features);
     page = 1;
     if (done.length) view();
-    return store.set({ features });
+    if (!key) return saveSettings({ features });
+    return updateSetting('features', {}, current => {
+      if (key in features) current[key] = features[key];
+      else delete current[key];
+      return current;
+    });
   }
   for (const [k, choices] of Object.entries(featureChoices)) {
     const entries = Object.entries(choices);
@@ -607,9 +619,9 @@ function setupFeatures(data) {
     if (k === 'duration') entries.sort((a, b) => (a[0] > 0) - (b[0] > 0) || Math.abs(a[0]) - Math.abs(b[0]));
     $(k).innerHTML = '<option value="">Sin filtro</option>' +
       entries.map(([value, name]) => '<option value="' + value + '">' + esc(name) + '</option>').join('');
-    $(k).onchange = change;
+    $(k).onchange = () => change(k);
   }
-  $('allowUnknown').onchange = change;
+  $('allowUnknown').onchange = () => change('allowUnknown');
   $('clearFeatures').onclick = () => { setFeatures(); return change(); };
   $('editFeatures').onclick = () => { $('featuresPanel').open = true; };
   setFeatures(validFeatures(data) ? data : {});
@@ -749,6 +761,12 @@ function renderProfile() {
   $('profile').value = String(profiles.active);
   editProfile();
 }
+function hasProfileDraft() {
+  const active = selectedProfile();
+  return creatingProfile || $('profileName').value !== active.name ||
+    sourceFields.some(k => $(k).value !== String(active[k])) ||
+    JSON.stringify([...profileDraft]) !== JSON.stringify(active.factors);
+}
 async function changeProfile(next) {
   if (searchJob || $('profile').disabled) return;
   const message = $('profileStatus');
@@ -763,9 +781,11 @@ async function changeProfile(next) {
   try {
     const learned = ctx?.sample && Gustos.learn(ctx.sample, cache, valid.items[valid.active]);
     const data = { profiles: valid };
+    // onChanged puede actualizar profiles mientras esperamos el bloqueo.
+    const expectedItems = JSON.stringify(profiles.items);
     const written = await withProfileLock(async () => {
       const current = await store.get(['profiles', 'profileAt']);
-      if (current.profiles && JSON.stringify(parseProfiles(current.profiles).items) !== JSON.stringify(profiles.items)) {
+      if (current.profiles && JSON.stringify(parseProfiles(current.profiles).items) !== expectedItems) {
         $('profile').value = String(profiles.active);
         message.textContent = 'Los perfiles han cambiado en otra pestaña. Recarga la página para verlos antes de guardar.';
         return false;
@@ -1194,7 +1214,8 @@ async function addExcl(text) {
   const hit = findTag(text);
   if (!hit || excl.includes(hit)) return;
   await ensureTag(hit);
-  excl.push(hit); page = 1; $('qx').value = ''; store.set({ excl }); view();
+  excl = await updateSetting('excl', [], list => [...new Set([...list, hit])]);
+  page = 1; $('qx').value = ''; view();
 }
 // Desplegable propio de etiquetas: lista completa con scroll, recuento y manejo con teclado
 function setupAC(input, box, onPick) {
@@ -1414,9 +1435,6 @@ async function buildContext(job) {
   const configured = $('fam').value.split(/[\s,;]+/).filter(Boolean);
   const fam = [...new Set(configured.filter(f => f !== sid))];
   if (fam.some(f => !/^\d{17}$/.test(f))) throw new Error('Los SteamID64 de la familia deben tener 17 dígitos y separarse con comas.');
-  // Una búsqueda guardada sustituye los filtros solo al confirmar sus resultados.
-  await store.set({ sid, key, fam: $('fam').value, itad: $('itad').value,
-    ...(job?.previousFilters ? {} : readDealInputs()) });
   const st = await store.get(['tags', 'meta']);
   check(job);
   cache = st.tags || {}; meta = st.meta || {};
@@ -1897,7 +1915,22 @@ async function refreshWish() {
   try { wishPrices = (await chrome.runtime.sendMessage({ type: 'check' })) || {}; } catch (e) {}
   renderWish();
 }
-async function saveWish() { await store.set({ wish }); renderWish(); view(); }
+async function saveWish(update) {
+  wish = await updateSetting('wish', [], update);
+  renderWish();
+  view();
+}
+function addWatched(items) {
+  return saveWish(list => {
+    const known = new Set(list.map(w => w.id));
+    for (const item of items) {
+      if (known.has(item.id)) continue;
+      known.add(item.id);
+      list.push(item);
+    }
+    return list;
+  });
+}
 
 // Prueba una petición a cada servicio y dice cuál deniega el acceso
 // Si una imagen no carga, prueba otras rutas conocidas y, si ninguna sirve, la oculta
@@ -1978,15 +2011,15 @@ async function importWishlist() {
     const have = new Set(wish.map(w => w.id));
     const fresh = ids.filter(id => !have.has(id));
     if (!fresh.length) return status('Tu wishlist ya está toda en la lista de vigilancia.');
-    const target = watchTarget();
+    const target = watchTarget(), region = cc, additions = [];
     let k = 0;
     await pool(fresh, 4, async id => {
       let name = '';
       try { name = (await hoverInfo(id)).name; } catch (e) {}
-      wish.push({ cc, id, name: name || `Juego ${id}`, img: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/capsule_184x69.jpg`, target });
+      additions.push({ cc: region, id, name: name || `Juego ${id}`, img: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/capsule_184x69.jpg`, target });
       status(`Importando wishlist… ${++k}/${fresh.length}`);
     });
-    await saveWish(); await refreshWish();
+    await addWatched(additions); await refreshWish();
     status(`Importados ${fresh.length} juegos con límite de ${eur(target)}. Ajusta el límite de cada uno en la lista.`);
   } catch (e) { logErr(e); status(e.message); }
   finally { setBusy(false); }
@@ -2122,9 +2155,6 @@ function readBackup(data) {
     if ($('budgetPanel').open && done.length) renderBudget(filtered());
   });
   votes = (await store.get('votes')).votes || {};
-  chrome.storage.onChanged?.addListener((changes, area) => {
-    if (area === 'local' && changes.votes) showVotes(changes.votes.newValue || {});
-  });
   $('resetVotes').hidden = !Object.keys(votes).length;
   $('resetVotes').onclick = () => {
     if (confirm('¿Restablecer tus valoraciones locales? Se conservan tu historial y tu wishlist.')) return saveVotes({});
@@ -2136,7 +2166,7 @@ function readBackup(data) {
   const FIELDS = ['sid', 'key', 'max', 'fam', 'minUser', 'minPress', 'yFrom', 'yTo', 'minOff', 'itad'];
   $('advanced').open = hasFilters();
   // Se guarda al escribir (no hace falta buscar antes)
-  FIELDS.forEach(k => { $(k).addEventListener('input', () => store.set(Object.fromEntries(FIELDS.map(f => [f, $(f).value])))); });
+  FIELDS.forEach(k => $(k).addEventListener('input', () => saveSettings({ [k]: $(k).value })));
   $('itad').oninput = () => { resetHistory(); if (done.length) view(false); };
   $('itad').onchange = () => { if (done.length) view(); };
   $('retryHistory').onclick = () => { historyFailed = false; view(); $('results').focus(); };
@@ -2153,8 +2183,62 @@ function readBackup(data) {
   const al = s.alert || {}; $('alertOn').checked = !!al.on; $('alertAff').value = al.aff || 80;
   saved = s.saved || []; renderSaved();
   wish = (s.wish || []).map(w => ({ ...w, cc: w.cc || cc }));
-  if (s.wish?.some(w => !w.cc)) await chrome.storage.local.set({ wish });
   meta = s.meta || {}; excl = s.excl || []; hidden = new Set(s.hidden || []);
+  function applySettings(changes) {
+    const value = k => changes[k]?.newValue;
+    for (const k of FIELDS) {
+      if (!changes[k] || $(k).value === value(k)) continue;
+      $(k).value = value(k) ?? '';
+      if (k === 'itad') resetHistory();
+    }
+    if (changes.cc && REGIONS[value('cc')] && cc !== value('cc')) {
+      cc = $('cc').value = value('cc');
+      reset(); ctx = null; refreshAnalysis(); setCur();
+      status('País cambiado en otra pestaña. Busca de nuevo para ver los precios locales.');
+    }
+    if (changes.psize) { PAGE = +value('psize') || 20; $('psize').value = String(PAGE); page = 1; }
+    if (changes.compact || changes.grid) {
+      for (const k of ['compact', 'grid']) if (changes[k]) $(k).checked = !!value(k);
+      layout($('compact').checked ? 'compact' : $('grid').checked ? 'grid' : 'listView');
+    }
+    for (const k of ['packs', 'wishfirst']) if (changes[k]) $(k).checked = !!value(k);
+    if (changes.alert) {
+      $('alertOn').checked = !!value('alert')?.on;
+      $('alertAff').value = value('alert')?.aff || 80;
+    }
+    if (changes.saved) { saved = value('saved') || []; renderSaved(); }
+    if (changes.wish) {
+      wish = (value('wish') || []).map(w => ({ ...w, cc: w.cc || cc }));
+      renderWish();
+    }
+    if (changes.hidden) hidden = new Set(value('hidden') || []);
+    if (changes.excl) excl = value('excl') || [];
+    if (changes.features) setFeatures(value('features'));
+    if (changes.profiles && value('profiles') && hasProfileDraft()) {
+      $('profileStatus').textContent = 'El perfil cambió en otra pestaña. Conservamos tu borrador. Copia tus cambios antes de recargar.';
+    } else if (changes.profiles && value('profiles')) {
+      profiles = parseProfiles(value('profiles'));
+      if (ctx?.sample) Object.assign(ctx, Gustos.learn(ctx.sample, cache, selectedProfile()));
+      renderProfile();
+      applyVotes();
+    }
+    if (done.length) view(false);
+  }
+  chrome.storage.onChanged?.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.votes) showVotes(changes.votes.newValue || {});
+    const settings = Object.fromEntries(Object.entries(changes).filter(([k]) =>
+      k !== 'votes' && (BACKUP.includes(k) || FIELDS.includes(k))));
+    if (!Object.keys(settings).length) return;
+    if (!searchJob) return applySettings(settings);
+    // No mezclar criterios ni regiones durante una descarga.
+    const job = searchJob;
+    Object.assign(job.pendingSettings ||= {}, settings);
+    job.applyChanges = () => applySettings(job.pendingSettings);
+  });
+  if (s.wish?.some(w => !w.cc)) {
+    wish = await updateSetting('wish', [], list => list.map(w => ({ ...w, cc: w.cc || cc })));
+  }
   renderWish(); refreshWish();
   setCur();
   $('ver').textContent = chrome.runtime.getManifest().version;
@@ -2268,10 +2352,11 @@ function readBackup(data) {
     $('onlyLows').checked = false;
     $('kind').value = $('q').value = $('qx').value = '';
     setFeatures();
-    store.set({ excl, features: {} }); view(); $('results').focus();
+    saveSettings({ excl, features: {} }); view(); $('results').focus();
   };
-  $('unhide').onclick = () => {
-    hidden.clear(); store.set({ hidden: [] }); view(); $('results').focus();
+  $('unhide').onclick = async () => {
+    await saveSettings({ hidden: [] });
+    hidden.clear(); view(); $('results').focus();
     status('Juegos ocultos restaurados. Vuelve a buscar para incluir los que se omitieron al descargar ofertas.');
   };
   $('copy').onclick = async () => {
@@ -2293,7 +2378,9 @@ function readBackup(data) {
   $('chips').onclick = e => {
     const t = e.target.dataset.t, x = e.target.dataset.x;
     if (t) { sel = sel.filter(v => v !== t); page = 1; view(); $('q').focus(); }
-    if (x) { excl = excl.filter(v => v !== x); store.set({ excl }); page = 1; view(); $('qx').focus(); }
+    if (x) return updateSetting('excl', [], list => list.filter(v => v !== x)).then(list => {
+      excl = list; page = 1; view(); $('qx').focus();
+    });
   };
   const goPage = e => {
     const p = +e.target.dataset.p;
@@ -2310,21 +2397,23 @@ function readBackup(data) {
     const sb = e.target.closest('.swbtn');
     if (sb) { toggleSteamWish(sb.dataset.sw, sb); return; }
     const hb = e.target.closest('.hbtn');
-    if (hb) { hidden.add(hb.dataset.hide); store.set({ hidden: [...hidden] }); view(); return; }
+    if (hb) return updateSetting('hidden', [], list => [...new Set([...list, hb.dataset.hide])]).then(list => {
+      hidden = new Set(list); view();
+    });
     const b = e.target.closest('.wbtn');
     if (!b || !b.dataset.id) return;
-    wish.push({ cc, id: b.dataset.id, name: b.dataset.name, img: b.dataset.img, target: watchTarget() });
-    saveWish().then(refreshWish);
+    return addWatched([{ cc, id: b.dataset.id, name: b.dataset.name, img: b.dataset.img, target: watchTarget() }]).then(refreshWish);
   };
   $('wish').onchange = e => {
     const el = e.target;
     if (!el.classList.contains('wt-in')) return;
     const w = wish.find(x => x.id === el.dataset.id), v = num(el.value);
-    if (w && Number.isFinite(v) && v > 0) { w.target = v; saveWish().then(refreshWish); }
+    if (w && Number.isFinite(v) && v > 0) return saveWish(list =>
+      list.map(item => item.id === w.id && item.cc === w.cc ? { ...item, target: v } : item)).then(refreshWish);
     else renderWish();
   };
   $('wish').onclick = e => {
     const id = e.target.classList.contains('del') && e.target.dataset.id;
-    if (id) { wish = wish.filter(w => w.id !== id); saveWish(); }
+    if (id) return saveWish(list => list.filter(w => w.id !== id));
   };
 })();
