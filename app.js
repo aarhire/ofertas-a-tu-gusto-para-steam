@@ -259,7 +259,7 @@ async function metaOf(id, job) {
 }
 
 /* ---------- Steam ---------- */
-const credQ = c => c.key ? `key=${c.key}` : `access_token=${c.token}`;
+const credQ = c => c.key ? `key=${encodeURIComponent(c.key)}` : `access_token=${encodeURIComponent(c.token)}`;
 async function owned(sid, cred, job) {
   const r = await fetch(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?${credQ(cred)}&steamid=${sid}&include_appinfo=1&format=json`, request(job));
   if (!r.ok) throw new Error('No se pudo leer tu biblioteca. Revisa la API key y el SteamID64, o vuelve a iniciar sesión en Steam.');
@@ -280,17 +280,32 @@ async function familyOwned(ids, cred, job) {
 // Con la sesión de Steam abierta en el navegador no hace falta API key: Steam da un token temporal
 async function authInfo(job) {
   try {
-    const j = await getJson('https://store.steampowered.com/pointssummary/ajaxgetasyncconfig', request(job));
-    const d = j.data || {};
-    if (d.webapi_token && d.steamid) return { token: d.webapi_token, steamid: String(d.steamid) };
+    const r = await fetch('https://store.steampowered.com/pointssummary/ajaxgetasyncconfig',
+      { ...request(job), cache: 'no-store', credentials: 'include', redirect: 'error' });
+    if (!r.ok) return null;
+    const d = (await r.json()).data || {};
+    // Un SteamID64 convertido a Number puede haber perdido precisión.
+    if (typeof d.steamid === 'string' && /^\d{17}$/.test(d.steamid) &&
+        typeof d.webapi_token === 'string' && d.webapi_token.trim())
+      return { token: d.webapi_token, steamid: d.steamid };
   } catch (e) {}
   return null;
 }
 async function userdata(job) {   // juegos que tienes y lista de deseados, con tu sesión
   try {
-    const j = await getJson('https://store.steampowered.com/dynamicstore/userdata/', request(job));
-    return { owned: (j.rgOwnedApps || []).map(String), wish: (j.rgWishlist || []).map(String) };
-  } catch (e) { return { owned: [], wish: [] }; }
+    const r = await fetch('https://store.steampowered.com/dynamicstore/userdata/',
+      { ...request(job), credentials: 'include', redirect: 'error', cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!Array.isArray(j?.rgOwnedApps) || !Array.isArray(j.rgWishlist)) return null;
+    return { owned: j.rgOwnedApps.map(String), wish: j.rgWishlist.map(String) };
+  } catch { return null; }
+}
+// userdata depende de la cookie y puede cambiar de cuenta mientras llega la respuesta.
+async function sessionData(sid, session, job) {
+  if (!session || session.steamid !== sid) return null;
+  const data = await userdata(job);
+  return (await authInfo(job))?.steamid === sid ? data : null;
 }
 async function familyShared(sid, cred, job, owners) {   // biblioteca familiar detectada sola
   if (!cred.token) return [];
@@ -1425,12 +1440,15 @@ async function loadLows(items, allPages = false) {
 /* ---------- contexto (biblioteca + gustos) ---------- */
 async function buildContext(job) {
   let sid = $('sid').value.trim(), key = $('key').value.trim(), cred;
+  status('Detectando tu sesión de Steam…');
+  const au = await authInfo(job);
+  check(job);
+  if (sid !== $('sid').value.trim()) throw new Error('Cambió la cuenta configurada. Vuelve a buscar.');
   if (key && /^\d{17}$/.test(sid)) cred = { key };
-  else {
-    status('Detectando tu sesión de Steam…');
-    const au = await authInfo(job);
-    check(job);
-    if (au) { sid = au.steamid; cred = { token: au.token }; $('sid').value = sid; }
+  else if (au && (!sid || sid === au.steamid)) {
+    sid = au.steamid;
+    cred = { token: au.token };
+    $('sid').value = sid;
   }
   const configured = $('fam').value.split(/[\s,;]+/).filter(Boolean);
   const fam = [...new Set(configured.filter(f => f !== sid))];
@@ -1442,14 +1460,16 @@ async function buildContext(job) {
   let unavailable = false;
   const compare = job?.type === 'common';
   const owners = compare && !configured.length ? new Map() : null;
-  const [lib, ud, shared] = cred ? await Promise.all([
-    owned(sid, cred, job).catch(() => { unavailable = true; return []; }), userdata(job), familyShared(sid, cred, job, owners)
-  ]) : [[], { owned: [], wish: [] }, []];
+  const [lib, session, shared] = cred ? await Promise.all([
+    owned(sid, cred, job).catch(() => { unavailable = true; return []; }), sessionData(sid, au, job), familyShared(sid, cred, job, owners)
+  ]) : [[], null, []];
   check(job);
+  const ud = session || { owned: [], wish: [] };
   const ownedIds = new Set(lib.map(g => String(g.appid)));
   ud.owned.forEach(id => ownedIds.add(id));
   let famMsg = unavailable ? ' No se pudo leer la biblioteca. Revisa la sesión, la clave o la privacidad. Pueden aparecer juegos que ya tienes.' : '';
   if (!cred) famMsg = ' No he podido detectar tu cuenta. Puedes explorar con valoraciones locales. Inicia sesión en Steam y vuelve a buscar para excluir juegos que ya tienes.';
+  if (sid && !session) famMsg += ' Sesión sin verificar para esta cuenta. Se han omitido los datos de la tienda. Revisa el SteamID y vuelve a buscar.';
   if (shared.length) { shared.forEach(id => ownedIds.add(id)); famMsg += ` Biblioteca familiar detectada (${shared.length} juegos).`; }
   let others = owners ? [...owners.values()] : [];
   if (cred && fam.length && !(compare && unavailable)) {
@@ -1498,7 +1518,7 @@ async function buildContext(job) {
   const libTop = played.filter(g => g.name && Number.isFinite(g.playtime_forever))
     .map(g => ({ name: g.name, hours: Math.round(g.playtime_forever / 60), tags: cache[g.appid]?.tags || {} }));
   const auth = !cred ? 'sin sesión' : cred.token ? 'sesión de Steam (sin API key)' : 'API key';
-  return { auth, lib: libTop, wishIds,
+  return { auth, accountId: session ? sid : null, lib: libTop, wishIds,
     sample, ...Gustos.learn(sample, cache, selectedProfile()), ownedIds, famMsg };
 }
 
@@ -1817,8 +1837,9 @@ async function manual() {
   $('s').removeAttribute?.('aria-invalid');
   const job = startSearch('manual');
   try {
-    const context = ctx || await buildContext(job);
+    const context = await buildContext(job);
     check(job);
+    if (context.accountId && context.accountId === ctx?.accountId) context.searchAt = ctx.searchAt;
     ctx = context;
     status(`Buscando «${q}»…`);
     const t = encodeURIComponent(q);
@@ -1999,14 +2020,21 @@ async function importWishlist() {
   setBusy(true);
   try {
     status('Leyendo tu wishlist de Steam…');
-    let ids = (await userdata()).wish;
+    const configured = $('sid').value.trim(), key = $('key').value.trim();
+    const au = await authInfo();
+    const sid = configured || au?.steamid;
+    let ids = (await sessionData(sid, au))?.wish || [];
+    const fromSession = ids.length > 0;
     if (!ids.length) {
-      const sid = $('sid').value.trim(), key = $('key').value.trim();
-      if (/^\d{17}$/.test(sid)) {
-        const r = await fetch(`https://api.steampowered.com/IWishlistService/GetWishlist/v1/?steamid=${sid}${key ? '&key=' + key : ''}`);
-        if (r.ok) ids = (((await r.json()).response || {}).items || []).map(i => String(i.appid));
+      if (configured && /^\d{17}$/.test(sid)) {
+        try {
+          const r = await fetch(`https://api.steampowered.com/IWishlistService/GetWishlist/v1/?steamid=${sid}${key ? '&key=' + encodeURIComponent(key) : ''}`,
+            { credentials: 'omit', cache: 'no-store', redirect: 'error' });
+          if (r.ok) ids = (((await r.json()).response || {}).items || []).map(i => String(i.appid)).filter(id => /^\d+$/.test(id));
+        } catch { throw new Error('No se pudo consultar la wishlist de la cuenta configurada.'); }
       }
     }
+    if (configured !== $('sid').value.trim()) throw new Error('Cambió la cuenta configurada. Vuelve a importar.');
     if (!ids.length) throw new Error('No he encontrado tu wishlist. Inicia sesión en Steam en este navegador o comprueba que tu lista de deseados sea pública.');
     const have = new Set(wish.map(w => w.id));
     const fresh = ids.filter(id => !have.has(id));
@@ -2019,6 +2047,8 @@ async function importWishlist() {
       additions.push({ cc: region, id, name: name || `Juego ${id}`, img: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/capsule_184x69.jpg`, target });
       status(`Importando wishlist… ${++k}/${fresh.length}`);
     });
+    if ((fromSession && (await authInfo())?.steamid !== sid) || configured !== $('sid').value.trim())
+      throw new Error('Cambió la cuenta o la sesión. Vuelve a importar.');
     await addWatched(additions); await refreshWish();
     status(`Importados ${fresh.length} juegos con límite de ${eur(target)}. Ajusta el límite de cada uno en la lista.`);
   } catch (e) { logErr(e); status(e.message); }
@@ -2030,19 +2060,23 @@ async function toggleSteamWish(id, btn) {
   const g = done.find(x => x.id === id);
   if (!g) return;
   const origin = ctx;
+  const sid = origin?.accountId;
+  const current = () => ctx === origin && done.includes(g) && /^\d{17}$/.test(sid) && $('sid').value.trim() === sid;
+  const blocked = 'No se pudo verificar la sesión de esta cuenta. Revisa el SteamID, inicia sesión y vuelve a buscar.';
+  const uncertain = 'No se pudo confirmar el cambio. Comprueba tu wishlist en Steam y vuelve a buscar.';
   btn.disabled = true;
   try {
+    if (!current()) return status(blocked);
     const ck = await chrome.cookies.get({ url: 'https://store.steampowered.com', name: 'sessionid' });
-    if (!ck) throw new Error('Inicia sesión en Steam en este navegador (store.steampowered.com) para usar tu wishlist.');
+    if (!ck?.value || (await authInfo())?.steamid !== sid || !current()) return status(blocked);
     const add = !g.wished;
     const r = await fetch(`https://store.steampowered.com/api/${add ? 'addtowishlist' : 'removefromwishlist'}`, {
-      method: 'POST', credentials: 'include',
+      method: 'POST', credentials: 'include', redirect: 'error',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ sessionid: ck.value, appid: id })
     });
     const j = await r.json().catch(() => null);
-    if (!j || !j.success) throw new Error('Steam no aceptó el cambio en tu wishlist. Prueba desde la página del juego.');
-    if (ctx !== origin) return status('Wishlist actualizada en Steam. Vuelve a buscar para actualizar tu perfil.');
+    if (!r.ok || !j?.success || (await authInfo())?.steamid !== sid || !current()) return status(uncertain);
     g.wished = add;
     if (ctx) {
       if (add) ctx.wishIds.add(id); else ctx.wishIds.delete(id);
@@ -2058,7 +2092,8 @@ async function toggleSteamWish(id, btn) {
     }
     status(add ? `«${g.name}» añadido a tu wishlist de Steam.` : `«${g.name}» quitado de tu wishlist de Steam.`);
     view();
-  } catch (e) { logErr(e); status(e.message); btn.disabled = false; }
+  } catch { status(uncertain); }
+  finally { btn.disabled = false; }
 }
 
 function renderSaved() {

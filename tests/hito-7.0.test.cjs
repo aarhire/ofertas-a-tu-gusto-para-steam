@@ -102,7 +102,7 @@ async function page({ library = [], wishIds = [], rows = [], byId = {}, votes = 
   });
   const run = script => vm.runInContext(script, ctx);
   for (const [, file] of html.matchAll(/<script src="([^"]+)"/g)) await run(read(file));
-  ctx.authInfo = async () => ({ steamid: '1' });
+  ctx.authInfo = async () => ({ steamid: '1'.repeat(17), token: 'simulado' });
   ctx.owned = async () => {
     if (unavailable) throw Error('biblioteca privada');
     return library;
@@ -266,8 +266,8 @@ test('sin índice de etiquetas la página conserva votos directos y deseados y o
 test('los cambios simulados de wishlist recalculan juegos parecidos y el perfil de avisos sin dejar pesos residuales', async () => {
   const rows = [deal('1'), deal('2')], byId = { 1: ['Puzzle'], 2: ['Puzzle'] };
   const { ctx, games, state } = await page({ rows, byId });
-  ctx.chrome.cookies = { get: async () => ({}) };
-  ctx.fetch = async () => ({ json: async () => ({ success: true }) });
+  ctx.chrome.cookies = { get: async () => ({ value: 'simulada' }) };
+  ctx.fetch = async () => ({ ok: true, json: async () => ({ success: true }) });
   await ctx.toggleSteamWish('1', {});
   assert.ok(games().every(g => g.s > 0));
   assert.deepEqual(state.profWish, ['1']);
