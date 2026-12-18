@@ -2,7 +2,11 @@
 
 ## Continuidad del hito 7.5
 
-La referencia local `v7.4-baseline` conserva la implementación anterior, con 109 pruebas superadas y seis módulos verificados sintácticamente. La rama `feature/7.5-seguridad-integridad` prepara el aislamiento de cuentas, la sincronización entre pestañas y el tratamiento de errores y copias. Antes de continuar, comprueba los remotos y verifica la referencia en el repositorio privado autorizado. No des por terminada la fase de seguridad por el resultado de las pruebas matemáticas.
+La referencia `v7.4-baseline` y main se verificaron en el remoto privado y apuntaban a `2efff8a` al iniciar el hito, con 109 pruebas. La rama `feature/7.5-seguridad-integridad` implementa P0-01, P1-01 y P1-05. Antes de continuar comprueba el estado de Git y de la PR. No hay autorización para fusionar, cambiar el manifiesto ni implementar 7.6.
+
+En app.js, authInfo y sessionData verifican la sesión sin caché. toggleSteamWish comprueba la identidad antes y después del envío. No existe una operación atómica entre la comprobación y el POST. Si cambia la sesión durante el envío, el resultado remoto queda sin confirmar. Los ajustes locales pertenecen al perfil del navegador y se comparten entre cuentas. updateSetting serializa cambios de listas con Web Locks. applySettings incorpora eventos locales de almacenamiento. localOperation trata errores del navegador. readBackup valida y reconstruye los campos permitidos tanto al importar como al exportar.
+
+La candidata pasó 139 pruebas locales. Consulta PRUEBAS_MANUALES.md para el alcance real de las pruebas en Edge. Siguen pendientes Chrome, migración y servicios reales. Los dobles de tests/hito-7.0.test.cjs incluyen identificador textual, token y cookie ficticios y estado HTTP correcto para conservar el caso de escritura legítima.
 
 La nueva serie de tests/matematicas.test.cjs usa semilla 7501 y 500 catálogos de nueve juegos. Se desconoce la semilla de la comprobación puntual anterior. Consulta AGENTS.md, README.md, CHANGELOG.md, ROADMAP.md y PRUEBAS_MANUALES.md. La descripción histórica siguiente sirve como referencia de 7.4.
 

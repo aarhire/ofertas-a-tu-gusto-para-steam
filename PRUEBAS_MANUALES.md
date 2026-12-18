@@ -1,5 +1,11 @@
 # Validación manual del hito 7.5
 
+## Evidencia automatizada en navegador, separada del recorrido manual
+
+El 18 de diciembre de 2026 se ejecutó Edge 159.0.4402.55 sin interfaz, con un perfil temporal vacío, región inicial ES y sin sesión de Steam. Se cargó la extensión 6.9 desde la carpeta de desarrollo. Se abrieron dos pestañas, se introdujo una clave ficticia, se borró y se modificó el máximo en la segunda. Ambas y una tercera recién abierta mostraron 19,90 y la clave vacía. Se verificó el almacenamiento local. Un borrador sobrevivió al guardado de otro perfil. El manejador de importación rechazó un archivo ficticio con vigilancia inválida sin cambiar el importe. Un segundo archivo cambió el máximo a 12 y su clave se ignoró.
+
+Chrome 159.0.8154.59 arrancó, pero el método automatizado no detectó el servicio de fondo de la extensión. Queda pendiente cargarla manualmente. Las comprobaciones anteriores no cubren el selector de archivos, la experiencia visual, un reinicio completo, los servicios externos ni las cuentas reales.
+
 Repite cada caso en Chrome y Edge de escritorio. Usa perfiles de navegador desechables y datos ficticios. Guarda las copias fuera del repositorio. Registra fecha, versión del navegador, commit, región y resultado observado, sin identificadores, cookies ni claves. La tabla define criterios para la candidata a 7.5.
 
 No realices escrituras en Steam. Los casos de cambio de wishlist deben probarse con los dobles automatizados. Una prueba real de escritura requiere autorización independiente incluso con una cuenta de prueba.

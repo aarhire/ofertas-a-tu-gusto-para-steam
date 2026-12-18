@@ -1,5 +1,12 @@
 # Ofertas a tu gusto para Steam
 
+## Seguridad y ajustes en el hito interno 7.5
+
+- Si tu SteamID configurado difiere de la sesión, la extensión omite los datos de tienda de la otra cuenta y bloquea los cambios de deseados. Si cambias de cuenta, vacía el identificador anterior y la clave manual para usar la detección automática. Vuelve a buscar.
+- Si la extensión indica que no pudo confirmar una operación, comprueba tu lista en Steam antes de repetirla. El navegador puede cambiar de sesión durante el envío.
+- Los ajustes se sincronizan entre pestañas. Algunos cambios esperan al final de la búsqueda. Si hay un conflicto de perfiles, copia tu borrador antes de recargar. Los votos y la vigilancia locales siguen compartidos en el perfil del navegador.
+- Si falla un guardado, comprueba el espacio disponible, reintenta y vuelve a abrir la extensión para confirmar los cambios. Revisa importes, porcentajes y años si no puedes exportar. Las copias antiguas pueden contener credenciales que se ignoran al importar. Los nombres y demás textos libres se conservan.
+
 Extensión de navegador que ordena las ofertas de Steam según lo que más juegas, hasta el precio máximo que tú indiques. Es una versión de pruebas: algunas funciones usan direcciones internas de Steam que no son oficiales y pueden fallar o cambiar sin aviso.
 
 ## En desarrollo después de 6.9

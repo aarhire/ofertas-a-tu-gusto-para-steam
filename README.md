@@ -22,7 +22,9 @@ node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cj
 
 app.html y app.js coordinan la interfaz y las peticiones. gustos.js, ofertas.js, filtros.js y optimizador.js contienen los motores. background.js comprueba vigilancia y avisos. tests/ reúne pruebas de lógica e integraciones simuladas.
 
-El manifiesto declara 6.9. El hito interno 7.4 tiene 109 pruebas locales de referencia. El 7.5 se encuentra en desarrollo. Consulta [cambios](CHANGELOG.md), [hoja de ruta](ROADMAP.md) y [pruebas manuales](PRUEBAS_MANUALES.md).
+El manifiesto declara 6.9. El hito interno 7.5 está implementado en la rama de desarrollo y pendiente de validación. Pasaron 139 pruebas locales, incluidas las 109 originales. Se comprobaron casos de almacenamiento en Edge. Faltan Chrome, la migración y la integración real con Steam. Consulta [cambios](CHANGELOG.md), [hoja de ruta](ROADMAP.md) y [pruebas manuales](PRUEBAS_MANUALES.md).
+
+Si Steam cambia de cuenta, revisa el SteamID configurado y repite la búsqueda. Si la sesión cambia durante un envío, comprueba los deseados en Steam antes de reintentar. No introduzcas secretos en nombres de perfiles o búsquedas. Las copias conservan esos textos.
 
 Las rutas y el HTML de Steam pueden cambiar. Las bibliotecas privadas y los datos incompletos limitan las recomendaciones. No se convierten divisas. La afinidad es una puntuación heurística. Los mínimos de IsThereAnyDeal pueden incluir otras tiendas. Las alarmas dependen del navegador.
 
