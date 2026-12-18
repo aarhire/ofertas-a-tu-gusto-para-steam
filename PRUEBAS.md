@@ -1,0 +1,73 @@
+# Lista de pruebas para testers
+
+## Regresión de la versión 6.9
+
+Con Node.js 26, ejecuta `node --test --test-isolation=none tests/regresion.test.cjs` desde la carpeta del proyecto. Las pruebas usan datos simulados. Comprueba también estos casos en el navegador.
+
+- [ ] Busca hasta 9,10 € y luego hasta 9,90 €. Compara los resultados con **Actualizar datos** a 9,90 €.
+- [ ] Vigila un juego en España y cambia a Estados Unidos. Los resultados anteriores desaparecen y el aviso conserva ES y EUR al recargar.
+- [ ] Exporta con claves de prueba. Verifica que el JSON excluye ambas claves. Al importar una copia antigua, las claves locales deben mantenerse.
+- [ ] Importa un archivo con `{"wish":[{}]}`. Debe rechazarse y conservar los ajustes anteriores.
+
+Marca cada punto como **OK**, **FALLA** o **N/A**, y anota lo que veas. Si algo falla, pulsa **Copiar informe** (abajo de la página) y pégalo junto a tus notas.
+
+Datos a anotar al empezar: navegador y versión · sistema operativo · país elegido · si usas sesión automática o API key · versión de la extensión.
+
+## 1. Instalación
+- [ ] La extensión se carga sin errores en `chrome://extensions`.
+- [ ] El icono aparece y al pulsarlo se abre la página.
+- [ ] Sale la pantalla de bienvenida y **Entendido** la cierra. **Ver guía** (abajo) la vuelve a abrir.
+- [ ] El número de versión sale abajo de la página.
+
+## 2. Primera búsqueda (con la sesión de Steam iniciada, sin API key)
+- [ ] Se detecta tu cuenta sola (el campo SteamID64 se rellena).
+- [ ] La barra de progreso avanza sin quedarse parada mucho rato. Anota en qué porcentaje se atasca, si pasa.
+- [ ] Al terminar sale la lista y el mensaje «Listo:». **Anota la línea «Tiempos:»**.
+- [ ] El mensaje dice «Etiquetas completas de cada juego» (vía rápida). Si dice «Cruzadas N de tus etiquetas», anótalo.
+- [ ] Los juegos que ya tienes no aparecen.
+- [ ] Si tienes biblioteca familiar: sale «Biblioteca familiar detectada» y esos juegos no aparecen.
+- [ ] Las imágenes cargan (anota cuántas fallan).
+- [ ] No hay juegos repetidos.
+
+## 3. Segunda búsqueda
+- [ ] Cambiar el precio máximo y volver a buscar funciona sin recargar la página.
+- [ ] La repetición con el mismo precio es mucho más rápida.
+- [ ] **Actualizar datos** vuelve a descargar todo.
+
+## 4. Resultados y filtros
+- [ ] Orden por afinidad coherente con lo que juegas (¿te parecen razonables los primeros?).
+- [ ] «Encaja por…» y «Se parece a…» tienen sentido.
+- [ ] Filtros de usuarios %, año, descuento y nota de prensa.
+- [ ] Incluir y excluir etiquetas: el desplegable muestra todas, con barra de scroll y flechas del teclado.
+- [ ] Tipo de juego (Indie / AA / AAA): ¿las clasificaciones son razonables? Anota los fallos.
+- [ ] Ordenar por precio, descuento, valoración, año.
+- [ ] Por página (20/50/100), vista compacta y «Mis deseados primero».
+- [ ] «No me interesa» oculta el juego y **Restaurar** lo devuelve.
+- [ ] **Copiar lista** pega bien los resultados.
+- [ ] Interruptor **Incluir packs**, y los packs muestran «Pack de N juegos».
+
+## 5. Lupa
+- [ ] Buscar un juego por nombre muestra resultados con su afinidad.
+- [ ] Buscar una saga (por ejemplo «Resident Evil») muestra también packs.
+
+## 6. Wishlist y vigilancia
+- [ ] **♡ A mi wishlist de Steam** añade el juego (compruébalo en tu wishlist en la web de Steam).
+- [ ] **♥ Quitar de mi wishlist** lo quita.
+- [ ] **Importar mi wishlist de Steam** trae los juegos a la lista de vigilancia.
+- [ ] **★ Vigilar** añade un juego; puedes cambiar su precio límite y quitarlo.
+- [ ] Pon un límite muy alto en un juego y recarga: debe salir una **notificación** de oferta.
+
+## 7. Avisos, búsquedas guardadas y ajustes
+- [ ] **Probar aviso ahora** (en «Avisos y copia de seguridad») responde o envía una notificación.
+- [ ] Guardar una búsqueda, cargarla desde el desplegable y borrarla.
+- [ ] **Exportar ajustes** descarga un archivo. **Importar ajustes** lo recupera tras recargar.
+- [ ] Cambiar de **país** cambia la moneda y los precios.
+- [ ] Mínimo histórico (solo si tienes clave de IsThereAnyDeal): aparece «mínimo histórico».
+
+## 8. Casos raros
+- [ ] Sin sesión iniciada en Steam: el mensaje de error es claro.
+- [ ] Con perfil privado: el mensaje es claro.
+- [ ] Biblioteca con muy pocas horas jugadas: ¿salen resultados razonables?
+
+## Al terminar
+Pega aquí tus notas, el **informe** y capturas de lo que haya fallado.

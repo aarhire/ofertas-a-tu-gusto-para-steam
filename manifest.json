@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Ofertas a tu gusto para Steam",
+  "version": "6.9",
+  "description": "Pon un precio máximo y ordena las ofertas de Steam según lo que más juegas. Vigila precios de tu lista.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "cookies"
+  ],
+  "host_permissions": [
+    "https://store.steampowered.com/*",
+    "https://api.steampowered.com/*",
+    "https://steamspy.com/*",
+    "https://api.isthereanydeal.com/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Ofertas a tu gusto",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
