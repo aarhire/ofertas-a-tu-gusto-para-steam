@@ -1,5 +1,11 @@
 # Ofertas a tu gusto para Steam
 
+## Continuidad del hito 7.5
+
+La referencia local `v7.4-baseline` conserva la implementación anterior, con 109 pruebas superadas y seis módulos verificados sintácticamente. La rama `feature/7.5-seguridad-integridad` prepara el aislamiento de cuentas, la sincronización entre pestañas y el tratamiento de errores y copias. Antes de continuar, comprueba los remotos y verifica la referencia en el repositorio privado autorizado. No des por terminada la fase de seguridad por el resultado de las pruebas matemáticas.
+
+La nueva serie de tests/matematicas.test.cjs usa semilla 7501 y 500 catálogos de nueve juegos. Se desconoce la semilla de la comprobación puntual anterior. Consulta AGENTS.md, README.md, CHANGELOG.md, ROADMAP.md y PRUEBAS_MANUALES.md. La descripción histórica siguiente sirve como referencia de 7.4.
+
 Documento de contexto para empezar una conversación nueva. Estado revisado el 18 de diciembre de 2026.
 
 ## 1. Qué estamos construyendo
