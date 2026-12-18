@@ -41,9 +41,27 @@ let fullTags = false;   // true cuando cada juego trae todas sus etiquetas
 let allTagNames = [], queriedTags = new Set(), runM = 0;   // etiquetas de Steam, las ya cruzadas y el precio de la última búsqueda
 let blocked = 0;   // peticiones seguidas rechazadas por Steam (403/429)
 let cache = {}, meta = {}, done = [], sel = [], page = 1, ctx = null, wish = [], wishPrices = {}, excl = [], hidden = new Set(), mode = 'deals', lows = {};
+// lastError solo está disponible dentro del callback. No propagar su contenido.
+class StorageError extends Error {}
+async function localOperation(method, data) {
+  try {
+    return await new Promise((resolve, reject) => {
+      chrome.storage.local[method](data, value => {
+        if (chrome.runtime?.lastError || (method === 'get' &&
+            (!value || typeof value !== 'object' || Array.isArray(value)))) reject();
+        else resolve(value);
+      });
+    });
+  } catch {
+    const message = method === 'get' ? 'No se pudo leer el almacenamiento local. Vuelve a abrir la extensión.' :
+      'No se pudo guardar en el navegador. Comprueba el espacio disponible e inténtalo de nuevo.';
+    status(message);
+    throw new StorageError(message);
+  }
+}
 const store = {
-  get: k => new Promise(r => chrome.storage.local.get(k, v => r(v))),
-  set: o => new Promise(r => chrome.storage.local.set(o, r))
+  get: keys => localOperation('get', keys),
+  set: data => localOperation('set', data)
 };
 async function logErr(e, where = '') {   // guarda los últimos errores para el informe (nunca claves)
   try {
@@ -53,7 +71,10 @@ async function logErr(e, where = '') {   // guarda los últimos errores para el 
   } catch (x) {}
 }
 window.addEventListener('error', ev => logErr(ev.error || ev.message, 'error'));
-window.addEventListener('unhandledrejection', ev => logErr(ev.reason, 'promesa'));
+window.addEventListener('unhandledrejection', ev => {
+  if (ev.reason instanceof StorageError) ev.preventDefault();
+  else logErr(ev.reason, 'promesa');
+});
 const status = t => $('status').textContent = t;
 let barNow = 0, DP = { done: 0, planned: 0 }, TP = { done: 0, planned: 0 };
 const setBar = p => {
@@ -558,6 +579,19 @@ function setFeatures(data = {}) {
   const count = featureEntries().length;
   $('featureCount').textContent = count ? '(' + count + ')' : '';
   if (count) $('featuresPanel').open = true;
+}
+// Las pestañas comparten la misma zona local. Leer dentro del bloqueo y
+// aplicar la operación al último valor evita sustituir una lista por una copia antigua.
+const withSettingsLock = write => globalThis.navigator?.locks
+  ? navigator.locks.request('steam-ofertas-settings', write) : write();
+const saveSettings = data => withSettingsLock(() => store.set(data));
+function updateSetting(key, fallback, update) {
+  return withSettingsLock(async () => {
+    const current = (await store.get(key))[key] ?? fallback;
+    const next = update(current);
+    await store.set({ [key]: next });
+    return next;
+  });
 }
 function setupFeatures(data) {
   function change() {
@@ -1919,7 +1953,7 @@ async function copyReport() {
     ...((s.errlog || []).slice(-10).map(x => `  ${x.t.slice(0, 19).replace('T', ' ')} ${x.w ? '[' + x.w + '] ' : ''}${x.m}`)),
     (s.errlog || []).length ? '' : '  ninguno'
   ].filter(l => l !== '');
-  try { await navigator.clipboard.writeText(redact(lines.join('\n'))); status('Informe copiado al portapapeles. Pégalo en un mensaje: no contiene tus claves.'); }
+  try { await navigator.clipboard.writeText(redact(lines.join('\n'))); status('Informe copiado. Revisa los datos antes de compartirlo.'); }
   catch (e) { status('No se pudo copiar el informe.'); }
 }
 
@@ -2000,55 +2034,84 @@ function renderSaved() {
 const BACKUP = ['sid', 'fam', 'max', 'minUser', 'minPress', 'yFrom', 'yTo', 'minOff', 'cc', 'psize', 'compact', 'grid', 'wishfirst', 'packs', 'alert', 'wish', 'hidden', 'excl', 'saved', 'votes', 'profiles', 'features'];
 
 function redact(message) {
-  return message.replace(/((?:key|access_token|sessionid)=)[^&\s]+/gi, '$1[oculto]');
+  // También se aplica al copiar diagnósticos generados por versiones anteriores.
+  return message
+    .replace(/\b(?:cookie|authorization)\s*:[^\r\n]*/gi, '[cabecera oculta]')
+    .replace(/((?:key|itad|access_token|webapi_token|sessionid|steamid)["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^&\s]+)/gi, '$1[oculto]')
+    .replace(/\b\d{17}\b/g, '[cuenta oculta]');
 }
 
 function readBackup(data) {
   const invalid = () => { throw new Error('Copia de ajustes no válida'); };
   const record = x => x && typeof x === 'object' && !Array.isArray(x);
   const strings = x => Array.isArray(x) && x.every(v => typeof v === 'string');
+  const pick = (obj, keys) => Object.fromEntries(Object.entries(obj).filter(([k]) => keys.includes(k)));
+  function validateInput(k, value) {
+    if (typeof value !== 'string' && typeof value !== 'number') invalid();
+    const text = String(value).trim();
+    if (!text) return;
+    if (k === 'max') {
+      if (readBudget(text).error) invalid();
+    } else if (k === 'yFrom' || k === 'yTo') {
+      if (!/^[1-9]\d{3}$/.test(text)) invalid();
+    } else if (!/^\d{1,3}$/.test(text) || +text > 100) invalid();
+  }
   if (!record(data)) invalid();
-  const out = Object.fromEntries(Object.entries(data).filter(([k]) => BACKUP.includes(k)));
+  const out = pick(data, BACKUP);
   if (!Object.keys(out).length) invalid();
   for (const [k, value] of Object.entries(out)) {
     if (k === 'cc') {
       if (typeof value !== 'string' || !Object.hasOwn(REGIONS, value)) invalid();
+    } else if (k === 'sid' || k === 'fam') {
+      if (typeof value !== 'string') invalid();
+      const ids = k === 'sid' ? [value.trim()] : value.split(/[\s,;]+/);
+      if (ids.some(id => id && !/^\d{17}$/.test(id))) invalid();
     } else if (k === 'profiles') {
       try { out.profiles = parseProfiles(value); } catch { invalid(); }
     } else if (k === 'votes') {
       if (!record(value)) invalid();
+      out.votes = {};
       for (const [id, vote] of Object.entries(value)) {
         if (!/^\d+$/.test(id) || !record(vote) || ![1, -1].includes(vote.sign) ||
             !strings(vote.tags) || vote.tags.length > 6 || new Set(vote.tags).size !== vote.tags.length) invalid();
-        value[id] = { sign: vote.sign, tags: vote.tags };
+        out.votes[id] = { sign: vote.sign, tags: vote.tags };
       }
     } else if (k === 'wish') {
       const seen = new Set();
       if (!Array.isArray(value)) invalid();
-      for (const w of value) {
+      out.wish = value.map(w => {
         if (!record(w) || typeof w.id !== 'string' || !/^\d+$/.test(w.id) || seen.has(w.id) ||
             typeof w.name !== 'string' || !Number.isFinite(w.target) || w.target <= 0 ||
             ('cc' in w && (typeof w.cc !== 'string' || !Object.hasOwn(REGIONS, w.cc)))) invalid();
         seen.add(w.id);
-        w.img = 'https://cdn.cloudflare.steamstatic.com/steam/apps/' + w.id + '/capsule_184x69.jpg';
-      }
+        return { ...pick(w, ['name', 'id', 'target', 'cc']),
+          img: 'https://cdn.cloudflare.steamstatic.com/steam/apps/' + w.id + '/capsule_184x69.jpg' };
+      });
     } else if (k === 'features') {
       if (!validFeatures(value)) invalid();
     } else if (k === 'saved') {
-      if (!Array.isArray(value) || !value.every(v => record(v) && typeof v.name === 'string' &&
-          strings(v.sel ?? []) && strings(v.excl ?? []) &&
-          (!('packs' in v) || typeof v.packs === 'boolean') &&
-          (!('features' in v) || validFeatures(v.features)) &&
-          (!('onlyLows' in v) || typeof v.onlyLows === 'boolean'))) invalid();
+      if (!Array.isArray(value)) invalid();
+      out.saved = value.map(v => {
+        if (!record(v) || typeof v.name !== 'string' || !v.name.trim() ||
+            ('sel' in v && !strings(v.sel)) || ('excl' in v && !strings(v.excl)) ||
+            ('kind' in v && !['', 'indie', 'aa', 'aaa', 'noindie'].includes(v.kind)) ||
+            ('packs' in v && typeof v.packs !== 'boolean') ||
+            ('features' in v && !validFeatures(v.features)) ||
+            ('onlyLows' in v && typeof v.onlyLows !== 'boolean')) invalid();
+        for (const field of dealInputs) if (field in v) validateInput(field, v[field]);
+        return pick(v, ['name', ...dealInputs, 'sel', 'excl', 'kind', 'packs', 'features', 'onlyLows']);
+      });
     } else if (k === 'alert') {
-      if (!record(value) || typeof value.on !== 'boolean' || !Number.isFinite(value.aff)) invalid();
+      if (!record(value) || typeof value.on !== 'boolean' || !Number.isFinite(value.aff) ||
+          value.aff < 1 || value.aff > 100) invalid();
+      out.alert = { on: value.on, aff: value.aff };
     } else if (k === 'hidden' || k === 'excl') {
-      if (!strings(value)) invalid();
+      if (!strings(value) || (k === 'hidden' && value.some(id => !/^b?\d+$/.test(id)))) invalid();
     } else if (['compact', 'grid', 'wishfirst', 'packs'].includes(k)) {
       if (typeof value !== 'boolean') invalid();
     } else if (k === 'psize') {
-      if (![20, 50, 100].includes(Number(value))) invalid();
-    } else if (typeof value !== 'string' && typeof value !== 'number') invalid();
+      if (![20, 50, 100, '20', '50', '100'].includes(value)) invalid();
+    } else validateInput(k, value);
   }
   return out;
 }
@@ -2099,17 +2162,26 @@ function readBackup(data) {
   $('wok').onclick = () => { $('welcome').hidden = true; store.set({ welcomed: true }); $('search').focus(); };
   $('helpbtn').onclick = () => { $('welcome').hidden = false; $('wok').focus(); $('welcome').scrollIntoView(); };
   $('report').onclick = copyReport;
-  const savePrefs = () => store.set({ cc, psize: PAGE, compact: $('compact').checked, grid: $('grid').checked, wishfirst: $('wishfirst').checked, packs: $('packs').checked,
-    alert: { on: $('alertOn').checked, aff: num($('alertAff').value) || 80 } });
-  $('cc').onchange = () => { cc = $('cc').value; reset(); ctx = null; refreshAnalysis(); setCur(); savePrefs(); status('País cambiado. Busca de nuevo para ver los precios locales.'); };
-  $('psize').onchange = () => { PAGE = +$('psize').value; page = 1; savePrefs(); view(); };
+  $('cc').onchange = () => { cc = $('cc').value; reset(); ctx = null; refreshAnalysis(); setCur(); status('País cambiado. Busca de nuevo para ver los precios locales.'); return saveSettings({ cc }); };
+  $('psize').onchange = () => { PAGE = +$('psize').value; page = 1; view(); return saveSettings({ psize: PAGE }); };
   for (const id of ['listView', 'compact', 'grid']) {
-    $(id).onchange = () => { layout($(id).checked ? id : 'listView'); return savePrefs(); };
+    $(id).onchange = () => {
+      layout($(id).checked ? id : 'listView');
+      return saveSettings({ compact: $('compact').checked, grid: $('grid').checked });
+    };
   }
-  $('wishfirst').onchange = () => { savePrefs(); view(); };
-  $('packs').onchange = savePrefs; $('alertOn').onchange = savePrefs; $('alertAff').onchange = savePrefs;
+  $('wishfirst').onchange = () => { view(); return saveSettings({ wishfirst: $('wishfirst').checked }); };
+  $('packs').onchange = () => saveSettings({ packs: $('packs').checked });
+  const saveAlert = patch => updateSetting('alert', { on: false, aff: 80 }, current => ({ ...current, ...patch }));
+  $('alertOn').onchange = () => saveAlert({ on: $('alertOn').checked });
+  $('alertAff').onchange = async () => {
+    const aff = Number($('alertAff').value.trim().replace(',', '.'));
+    if (aff >= 1 && aff <= 100) return saveAlert({ aff });
+    $('alertAff').value = (await store.get('alert')).alert?.aff || 80;
+    status('Usa un umbral entre 1 y 100. Se conserva el valor anterior.');
+  };
   $('alertNow').onclick = async () => {
-    await savePrefs();
+    await withSettingsLock(() => store.get('alert'));
     status('Comprobando ofertas nuevas… (puede tardar un par de minutos)');
     try {
       const r = await chrome.runtime.sendMessage({ type: 'alert-now' });
@@ -2122,8 +2194,10 @@ function readBackup(data) {
     if (!name) return;
     const snap = { name, ...readDealInputs(), kind: $('kind').value, packs: $('packs').checked,
       excl: [...excl], sel: [...sel], onlyLows: $('onlyLows').checked, features: readFeatures() };
-    saved = saved.filter(x => x.name !== name).concat(snap);
-    await store.set({ saved }); renderSaved(); status(`Búsqueda «${name}» guardada.`);
+    try { readBackup({ saved: [snap] }); }
+    catch { return status('Revisa el presupuesto, los porcentajes y los años antes de guardar la búsqueda.'); }
+    saved = await updateSetting('saved', [], list => list.filter(x => x.name !== name).concat(snap));
+    renderSaved(); status(`Búsqueda «${name}» guardada.`);
   };
   $('saved').onchange = () => {
     if (!$('saved').value) return;
@@ -2135,10 +2209,17 @@ function readBackup(data) {
     if (!$('saved').value) return;
     const i = +$('saved').value;
     if (!saved[i]) return;
-    saved.splice(i, 1); await store.set({ saved }); renderSaved(); status('Búsqueda borrada.');
+    const name = saved[i].name;
+    saved = await updateSetting('saved', [], list => list.filter(x => x.name !== name));
+    renderSaved(); status('Búsqueda borrada.');
   };
   $('bexp').onclick = async () => {
-    const d = await store.get(BACKUP);
+    let d;
+    try { d = readBackup(await store.get(BACKUP)); }
+    catch (error) {
+      if (!(error instanceof StorageError)) status('No se pudo exportar. Revisa los ajustes guardados y los campos incompletos.');
+      return;
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
     a.download = 'steam-ofertas-ajustes.json'; a.click();
@@ -2149,11 +2230,17 @@ function readBackup(data) {
   $('impfile').onchange = async e => {
     const f = e.target.files[0];
     if (!f) return;
+    e.target.value = '';
+    let data;
+    try { data = readBackup(JSON.parse(await f.text())); }
+    catch { return status('El archivo no es válido. Revisa la copia de ajustes.'); }
+    // Validar antes de escribir todos los campos juntos y respetar los editores concurrentes.
+    const write = () => store.set(data);
     try {
-      const d = JSON.parse(await f.text());
-      await chrome.storage.local.set(readBackup(d));
-      location.reload();
-    } catch (err) { status('El archivo no es válido.'); }
+      await withSettingsLock(() => withProfileLock(() => globalThis.navigator?.locks
+        ? navigator.locks.request('steam-ofertas-votes', write) : write()));
+    } catch { return status('No se pudo guardar la copia. Comprueba el espacio disponible y vuelve a intentarlo.'); }
+    location.reload();
   };
   $('go').onclick = () => run();
   $('sbtn').onclick = manual;
