@@ -64,6 +64,7 @@ function optimizarPresupuesto(juegos, presupuesto, opciones) {
       continue;
     }
     if (excluidos.has(id) || juego.pending || juego.available === false) continue;
+    if (moneda && juego.currency !== moneda) continue;
     const precio = centimos(juego.price);
     if (!precio || precio > limite) continue;
     const puntos = valor(juego, precio);

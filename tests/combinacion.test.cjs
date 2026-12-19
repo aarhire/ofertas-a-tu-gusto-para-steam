@@ -23,8 +23,8 @@ test('combinación de todas las páginas, filtros, votos, presupuesto y búsqued
   nodes.max.value = '10,00';
   run(`PAGE = 1; searchBudget = 10;
     done = [
-      { id: '1', name: 'Primero', price: 9.99, s: .9, tagList: ['RPG'] },
-      { id: '2', name: '<Otro>', price: 9.50, s: .85, tagList: ['Indie'] }
+      { id: '1', name: 'Primero', currency: 'EUR', price: 9.99, s: .9, tagList: ['RPG'] },
+      { id: '2', name: '<Otro>', currency: 'EUR', price: 9.50, s: .85, tagList: ['Indie'] }
     ];`);
   nodes.budgetPanel.open = true;
   nodes.budgetPanel.ontoggle();

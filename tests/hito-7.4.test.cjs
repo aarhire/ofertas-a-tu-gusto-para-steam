@@ -540,7 +540,7 @@ test('7.4 · la comparación distingue una biblioteca explícitamente vacía de 
 });
 
 test('7.4 · cero antiguo sin recuento admite completar reseñas sin modificar la caché', async () => {
-  const dc = [{ region: 'ES', ceiling: 10, packs: false, t: Date.now(),
+  const dc = [{ region: 'ES', pricesVerified: true, ceiling: 10, packs: false, t: Date.now(),
     items: [{ ...row(1), votes: 0 }, { ...row(2), votes: 0 }, { ...row(3), votes: 12 }] }];
   const { ctx, n, data, ids, state, change } = await page({ dc, features: { minReviews: '10' } });
   ctx.searchStore = async () => { throw Error('Se esperaba la caché'); };

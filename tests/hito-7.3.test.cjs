@@ -231,7 +231,7 @@ test('7.3 · de la fila de Steam a la combinación con biblioteca, caché region
     return {
       dataset: { dsAppid: id, durationMinutes: minutes },
       querySelector(selector) {
-        if (selector === '[data-price-final]') return { dataset: { priceFinal: current, discount: '90' } };
+        if (selector === '[data-price-final]') return { dataset: { priceFinal: current, currency: 'EUR', discount: '90' } };
         if (selector === '.discount_original_price' && regular) return { textContent: regular };
         if (selector === '.title') return { textContent: 'Oferta ' + id };
         return null;

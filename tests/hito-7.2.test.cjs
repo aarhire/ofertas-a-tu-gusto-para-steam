@@ -8,7 +8,7 @@ const Ofertas = require('../ofertas.js');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const html = read('app.html');
 const game = (id, fields = {}) => ({ id: String(id), name: 'Juego ' + id, tagList: ['RPG'],
-  price: 4, off: '-50%', s: 0.8, url: 'https://store.steampowered.com/app/' + id, ...fields });
+  price: 4, currency: 'EUR', off: '-50%', s: 0.8, url: 'https://store.steampowered.com/app/' + id, ...fields });
 const low = (amount, currency = 'EUR', extra = {}) => ({ price: { amount, currency }, ...extra });
 const history = data => Ofertas.history(data, 'ES', 'EUR');
 const evaluate = (fields, data) => Ofertas.evaluate(game(1, fields), history(data), 'ES', 'EUR');
@@ -127,7 +127,7 @@ test('Steam distingue gratis de precio vacío, ilegible o en otra moneda y no in
     dataset: { dsAppid: String(i + 1) },
     querySelector(selector) {
       if (selector === '[data-price-final]') return { dataset: { priceFinal,
-        currency: i === 4 ? 'USD' : undefined, discount: i === 7 ? '20' : undefined } };
+        currency: i === 4 ? 'USD' : 'EUR', discount: i === 7 ? '20' : undefined } };
       if (selector === '.discount_final_price' && i === 6) return { textContent: 'US$4.89' };
       if (selector === '.discount_pct' && i === 5) return { textContent: '-45%' };
       return null;
@@ -148,8 +148,9 @@ test('la divisa visible debe ser compatible con la región, incluidos los distin
     for (const currency of ['EUR', 'GBP', 'BRL', 'USD', 'MXN'])
       assert.equal(Ofertas.matchesCurrency(label, currency), currency === expected, label + ' en ' + currency);
   }
-  assert.ok(Ofertas.matchesCurrency('$4.75', 'MXN'));
-  assert.ok(Ofertas.matchesCurrency('$4.75', 'USD'));
+  // Desde 7.6 el símbolo sin corroboración no acredita ninguna de las dos monedas.
+  assert.equal(Ofertas.matchesCurrency('$4.75', 'MXN'), false);
+  assert.equal(Ofertas.matchesCurrency('$4.75', 'USD'), false);
   assert.equal(Ofertas.matchesCurrency('4.75 CAD', 'USD'), false);
 });
 
@@ -178,7 +179,7 @@ test('sin clave no se consulta nada, el filtro vacío se explica y puede retirar
 test('la ficha atribuye el mínimo a ITAD y su tienda, en el país y moneda correctos, con metadatos opcionales', async () => {
   const { ctx, n, api, calls, ids, toggle, copies } = await page([
     game(1), game(2), game(3), game(4), game(5), game(6, { price: null }), game('b1', { bundle: true })
-  ], { cc: 'US', itad: 'prueba&local' });
+  ].map(g => ({ ...g, currency: 'USD' })), { cc: 'US', itad: 'prueba&local' });
   api.lookup = () => ({ 'app/1': 'uno', 'app/2': 'dos', 'app/3': 'tres', 'app/4': 'cuatro', 'app/99': 'ajeno' });
   api.history = () => [
     { id: 'ajeno', low: low(9, 'USD') }, { id: 'dos', low: low(4, 'EUR') }, null,

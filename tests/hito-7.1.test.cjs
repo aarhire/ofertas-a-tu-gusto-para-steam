@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const html = read('app.html');
 const tick = () => new Promise(resolve => setImmediate(resolve));
-const game = id => ({ id: String(id), name: 'Juego ' + id, price: 4, offN: 50, pct: 100,
+const game = id => ({ id: String(id), name: 'Juego ' + id, price: 4, currency: 'EUR', offN: 50, pct: 100,
   url: 'https://store.steampowered.com/app/' + id, img: '', orig: 8 });
 const dictionary = { puzzle: { id: 1, name: 'Puzzle' }, stealth: { id: 2, name: 'Stealth' } };
 const library = [{ appid: 11, name: 'Uno', playtime_forever: 600 },
