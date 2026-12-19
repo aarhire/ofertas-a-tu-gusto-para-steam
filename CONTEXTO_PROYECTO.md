@@ -1,5 +1,13 @@
 # Ofertas a tu gusto para Steam
 
+## Estado de 7.6 en revisión
+
+La PR #1 se integró en main y v7.5 apunta a 436ec8a. La rama feature/7.6-precios-notificaciones se basa en esa etiqueta. Mantener el manifiesto en 6.9 y esperar aprobación antes de fusionar o empezar 7.7. Las secciones históricas inferiores describen estados anteriores.
+
+Ofertas.steamPrice contrasta céntimos, etiqueta, región y moneda. Si queda pendingCents, ConfirmarPrecios.lote exige coincidencia por aplicación mediante price_overview. La caché dc requiere pricesVerified. Red.catalog y Red.json distinguen errores de transporte y datos no válidos. Una consulta parcial puede mostrar resultados válidos sin sustituir el conjunto completo de la categoría afectada.
+
+En background.js, ensureAlarms comprueba las alarmas wish y daily. checkOnce comparte trabajos por categoría y registra interrupciones y éxitos. La vigilancia usa el país del juego y el aviso diario usa la última búsqueda. PRUEBAS_MANUALES.md recoge los límites y los procedimientos reproducibles.
+
 ## Continuidad del hito 7.5
 
 La referencia v7.4-baseline conserva el origen. En el cierre de 7.5 se sustituyó el POST por steamWishLink, un enlace a la ficha oficial. authInfo y sessionData mantienen la lectura verificada para personalizar, identificar deseados e importar a vigilancia. No hay acceso directo a cookies. Los cambios hechos en Steam se leen al repetir la búsqueda. updateSetting coordina listas con Web Locks, applySettings sincroniza pestañas y readBackup valida copias.

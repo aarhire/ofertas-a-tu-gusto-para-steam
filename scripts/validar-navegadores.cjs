@@ -15,11 +15,12 @@ const browsers = {
 };
 const zip = 'steam-ofertas-6.9.zip';
 const legacy = ['manifest.json', 'app.html', 'app.js', 'background.js', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png'];
-const current = [...legacy, 'gustos.js', 'ofertas.js', 'optimizador.js', 'filtros.js'];
+const baseline = [...legacy, 'gustos.js', 'ofertas.js', 'optimizador.js', 'filtros.js'];
+const current = [...baseline, 'red.js'];
 const digest = data => createHash('sha256').update(data).digest('hex');
 
 function install(dir, source) {
-  for (const file of source === zip ? legacy : current) {
+  for (const file of source === zip ? legacy : source ? baseline : current) {
     const target = path.join(dir, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     const bytes = source === zip ? execFileSync('tar', ['-xOf', zip, file]) :
@@ -29,11 +30,13 @@ function install(dir, source) {
 }
 
 // Protocolo de depuración por tubería local. El proceso solo recibe perfiles nuevos.
-async function open(name, root, profile, check) {
+async function open(name, root, profile, check, live = false) {
   const proc = spawn(browsers[name], [
     '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-sync',
-    '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND',
-    '--proxy-server=127.0.0.1:1', '--remote-debugging-pipe', '--user-data-dir=' + profile,
+    '--disable-background-networking', ...(live ?
+      ['--host-resolver-rules=EXCLUDE store.steampowered.com, MAP * ~NOTFOUND'] :
+      ['--host-resolver-rules=MAP * ~NOTFOUND', '--proxy-server=127.0.0.1:1']),
+    '--remote-debugging-pipe', '--user-data-dir=' + profile,
     name === 'Chrome' ? '--enable-unsafe-extension-debugging' : '--load-extension=' + root,
     'about:blank'
   ], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
@@ -62,7 +65,7 @@ async function open(name, root, profile, check) {
     if (result.error) throw Error(method + ' ' + result.error.message);
     return result.result;
   }
-  const timer = setTimeout(() => proc.kill(), 30000);
+  const timer = setTimeout(() => proc.kill(), live ? 120000 : 30000);
   try {
     const { product } = await send('Browser.getVersion');
     await wait(1200);
@@ -83,7 +86,17 @@ async function open(name, root, profile, check) {
     const hash = await evaluate("fetch('app.js').then(r=>r.arrayBuffer()).then(b=>crypto.subtle.digest('SHA-256',b)).then(b=>new Uint8Array(b).toHex())");
     assert.equal(hash, digest(fs.readFileSync(path.join(root, 'app.js'))));
     console.log(product, hash.slice(0, 10));
-    return await check(evaluate, id);
+    async function worker(fn) {
+      const { targetInfos } = await send('Target.getTargets');
+      const service = targetInfos.find(t => t.url === 'chrome-extension://' + id + '/background.js');
+      assert.ok(service, 'Servicio de fondo ausente');
+      const target = await send('Target.attachToTarget', { targetId: service.targetId, flatten: true });
+      const r = await send('Runtime.evaluate', { expression: '(' + fn.toString() + ')()', returnByValue: true,
+        awaitPromise: true }, target.sessionId);
+      if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+      return r.result.value;
+    }
+    return await check(evaluate, id, worker);
   } finally {
     if (proc.exitCode === null && !proc.killed) send('Browser.close').catch(() => {});
     await exited;
@@ -156,7 +169,122 @@ async function migration(name, source) {
   });
 }
 
+// Solo se sustituye el transporte. Las API de alarmas, almacenamiento y
+// notificaciones corresponden al navegador desechable y los datos son ficticios.
+async function checkNotifications() {
+  const before = await chrome.alarms.get('daily');
+  await ensureAlarms();
+  const after = await chrome.alarms.get('daily');
+  await chrome.alarms.clear('wish');
+  await ensureAlarms();
+  const recovered = await chrome.alarms.get('wish');
+  const store = chrome.storage.local;
+  const html = '<a class="search_result_row" data-ds-appid="42"><span class="title">Prueba local</span>' +
+    '<div data-price-final="975"><div class="discount_final_price">9,75€</div></div></a>';
+  const local = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith(chrome.runtime.getURL(''))) return local(url, options);
+    if (url.includes('/search/results/')) return new Response(JSON.stringify({ results_html: html, total_count: 1 }));
+    if (url.includes('/api/appdetails')) return new Response(JSON.stringify({
+      42: { success: true, data: { price_overview: { final: 975, initial: 1950, currency: 'EUR', discount_percent: 50 } } }
+    }));
+    throw Error('Consulta inesperada');
+  };
+  await store.set({ wish: [{ name: 'Prueba local', id: '42', cc: 'ES', target: 9.75 }],
+    alert: { on: true, aff: 50 }, lastCC: 'ES', lastMax: 9.75, profP: {}, profWish: ['42'] });
+  const first = await Promise.all([checkWish(), checkWish(), checkAlerts(true), checkAlerts(false)]);
+  const visible = Object.keys(await chrome.notifications.getAll());
+  for (const id of visible) await chrome.notifications.clear(id);
+  const next = await checkAlerts(true);
+  await checkWish();
+  const state = await store.get(['wishCheckedAt', 'dailyCheckedAt', 'notified', 'alertSeen']);
+  await store.set({ wish: [] });
+  return { wishDue: recovered.scheduledTime, due: after.scheduledTime, stable: !!before && before.scheduledTime === after?.scheduledTime, recovered: recovered?.periodInMinutes,
+    visible, repeat: Object.keys(await chrome.notifications.getAll()), first, next, state };
+}
+
+async function notifications(name) {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ofertas-avisos-'));
+  const dir = path.join(temp, 'extension');
+  install(dir);
+  let baseline;
+  await open(name, dir, path.join(temp, 'perfil'), async (_, id, worker) => {
+    const r = await worker(checkNotifications);
+    baseline = { id, wishDue: r.wishDue, due: r.due, checked: r.state.dailyCheckedAt };
+    console.log(name, JSON.stringify(r));
+    assert.ok(r.stable);
+    assert.deepEqual(r.visible.sort(), ['alert', 'w42']);
+    assert.equal(r.recovered, 180);
+    assert.equal(r.first[2].count, 1);
+    assert.equal(r.next.count, 0);
+    assert.equal(r.state.notified['42'].price, 9.75);
+    assert.ok(r.state.wishCheckedAt && r.state.dailyCheckedAt);
+    assert.deepEqual(r.repeat, []);
+  });
+  for (let i = 0; i < 2; i++) {
+    await open(name, dir, path.join(temp, 'perfil'), async (_, id, worker) => {
+      assert.equal(id, baseline.id);
+      const state = await worker(async () => ({
+        wish: await chrome.alarms.get('wish'), alarm: await chrome.alarms.get('daily'),
+        data: await chrome.storage.local.get(['dailyCheckedAt', 'alertSeen'])
+      }));
+      assert.equal(state.data.dailyCheckedAt, baseline.checked);
+      assert.deepEqual(state.data.alertSeen, ['42']);
+      console.log(name, 'variación vigilancia', state.wish.scheduledTime - baseline.wishDue);
+      assert.equal(state.wish.scheduledTime, baseline.wishDue);
+      const delta = state.alarm.scheduledTime - baseline.due;
+      console.log(name, 'reinicio', i + 1, 'variación en ms', delta);
+      assert.equal(delta, 0);
+      baseline.due = state.alarm.scheduledTime;
+    });
+  }
+}
+
+async function checkPrices() {
+  const get = window.fetch.bind(window);
+  window.fetch = (url, opts) => {
+    const u = new URL(url);
+    if (u.origin !== 'https://store.steampowered.com' ||
+        !['/search/results/', '/api/appdetails'].includes(u.pathname)) throw Error('Origen inesperado');
+    return get(url, { method: 'GET', signal: opts.signal, credentials: 'omit', redirect: 'error', cache: 'no-store' });
+  };
+  const out = [];
+  for (const region of ['ES', 'US', 'MX', 'BR', 'GB']) {
+    cc = region;
+    const base = 'https://store.steampowered.com/';
+    const { html } = await Red.catalog(base + 'search/results/?query&start=0&count=25&cc=' +
+      cc.toLowerCase() + '&l=spanish&infinite=1&specials=1&category1=998&maxprice=20');
+    const game = parseRows(html).items.find(g => !g.bundle);
+    if (!game || !/^\d+$/.test(game.id)) throw Error('Falta aplicación en ' + region);
+    const confirmed = game.pendingCents != null;
+    if (confirmed) await ConfirmarPrecios.lote([game], region);
+    const data = await Red.json(base + 'api/appdetails?appids=' + game.id + '&filters=price_overview&cc=' + cc.toLowerCase());
+    const p = data[game.id]?.data?.price_overview;
+    out.push({ region, id: game.id, confirmed, currency: game.currency, price: game.price, cut: game.offN,
+      expected: [p?.currency, p?.final, p?.discount_percent] });
+    await new Promise(resolve => setTimeout(resolve, 700));
+  }
+  return out;
+}
+
+async function prices() {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ofertas-precios-'));
+  const dir = path.join(temp, 'extension');
+  install(dir);
+  await open('Edge', dir, path.join(temp, 'perfil'), async evaluate => {
+    const rows = await evaluate('(' + checkPrices.toString() + ')()');
+    console.table(rows);
+    for (const g of rows) {
+      assert.equal(g.currency, { ES: 'EUR', US: 'USD', MX: 'MXN', BR: 'BRL', GB: 'GBP' }[g.region]);
+      assert.ok(g.price > 0 && g.cut > 0);
+      assert.deepEqual([g.currency, Math.round(g.price * 100), g.cut], g.expected);
+    }
+  }, true);
+}
+
 async function main() {
+  if (process.argv.includes('--precios')) return prices();
+  if (process.argv.includes('--avisos')) return Promise.all(Object.keys(browsers).map(notifications));
   const sources = ['v7.4-baseline'];
   if (fs.existsSync(zip)) sources.push(zip);
   else console.log('Sin ZIP histórico. Se omite la migración de 6.9.');

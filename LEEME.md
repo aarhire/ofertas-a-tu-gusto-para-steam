@@ -1,5 +1,11 @@
 # Ofertas a tu gusto para Steam
 
+## Precios y avisos en 7.6
+
+Escribe un precio positivo con hasta dos decimales antes de vigilar o importar deseados. Si dejas el campo vacío o escribes letras, se avisa del error. Si editas un objetivo y el importe es inválido, se conserva el anterior. Se avisa al alcanzar el objetivo o bajar de él. Si el precio vuelve a superarlo, se reactiva el aviso para la siguiente bajada hasta el límite.
+
+El aviso diario utiliza el país y el máximo de la última búsqueda de ofertas. Repite la búsqueda después de cambiar de país. Si ves «Búsqueda incompleta», algunas páginas o precios quedaron sin verificar. Puedes consultar los datos confirmados y repetir la búsqueda más tarde.
+
 ## Seguridad y ajustes en el hito interno 7.5
 
 - Si tu SteamID configurado difiere de la sesión, la extensión omite los datos de tienda de la otra cuenta. Si cambias de cuenta, vacía el identificador anterior y la clave manual para usar la detección automática. Vuelve a buscar.
@@ -120,7 +126,7 @@ Un juego de tu wishlist suma hasta 10 puntos, incluso fuera de la muestra de 12.
 
 **El aviso diario** usa el país, el precio máximo y el perfil de la última búsqueda de ofertas, además de tus votos actuales. Compara el porcentaje redondeado que ves en pantalla con el umbral. Omite juegos sin afinidad calculable, ocultos y poseídos conocidos. Si Steam devuelve etiquetas distintas o parciales, puede cambiar la puntuación. Repite la búsqueda para actualizar el historial y los cambios hechos directamente en Steam. Si el navegador rechaza la notificación, la extensión puede reintentarla.
 
-La copia de ajustes incluye los votos locales y sus etiquetas. El perfil calculado y los identificadores de deseados usados por el aviso se quedan en el almacenamiento local. Para probar la personalización con respuestas simuladas, ejecuta `node --test --test-isolation=none tests/hito-7.0.test.cjs`. La comprobación de Steam y las notificaciones reales en Chromium sigue pendiente.
+La copia de ajustes incluye los votos locales y sus etiquetas. El perfil calculado y los identificadores de deseados usados por el aviso se quedan en el almacenamiento local. Para probar la personalización con respuestas simuladas, ejecuta `node --test --test-isolation=none tests/hito-7.0.test.cjs`. Se comprobaron precios públicos de Steam y avisos locales mediante las API de Chrome y Edge. Consulta PRUEBAS_MANUALES.md para conocer el alcance.
 
 ## Cambios de la versión 6.9
 - La caché reutiliza búsquedas completas con un presupuesto igual o superior en el mismo país. Conserva hasta seis entradas y 4 MiB durante tres horas. Los juegos y los packs se guardan por separado. Si falta una página, la extensión vuelve a consultar esa categoría en la siguiente búsqueda.
@@ -159,7 +165,7 @@ Antes de una actualización grande puedes usar **Avisos y copia de seguridad →
 ## Qué hace
 - Ordena ofertas por **afinidad** con tus etiquetas más jugadas, con explicación («Encaja por…», «Se parece a…»).
 - Filtros: etiquetas (incluir y excluir), tipo (indie / AA / AAA, estimado), año, valoración de usuarios, nota de prensa, descuento mínimo, packs.
-- **★ Vigilar**: te avisa con una notificación cuando un juego baja de tu precio.
+- **★ Vigilar**: te avisa con una notificación cuando un juego alcanza tu límite o baja de él.
 - **♡ Gestionar wishlist en Steam** abre la ficha oficial en otra pestaña.
 - **Aviso diario** de ofertas nuevas que encajen contigo, búsquedas guardadas, vista compacta y copia de seguridad de ajustes.
 

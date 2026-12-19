@@ -10,7 +10,7 @@ Lee CONTEXTO_PROYECTO.md, README.md, ROADMAP.md y CHANGELOG.md. Confirma el hito
 
 - app.html carga scripts clásicos. app.js coordina red, estado, caché, cuenta e interfaz.
 - gustos.js calcula afinidad y votos y también lo importa background.js para los avisos. El servicio de fondo coordina alarmas y vigilancia.
-- ofertas.js compara precios por región y moneda. optimizador.js selecciona por presupuesto en céntimos. filtros.js normaliza características y cruza bibliotecas.
+- ofertas.js valida y compara precios por región y moneda. red.js comparte las consultas públicas del catálogo y la confirmación de dólares por aplicación entre interfaz y servicio. Carga ambos en ese orden. optimizador.js selecciona por presupuesto en céntimos. filtros.js normaliza características y cruza bibliotecas.
 - manifest.json declara permisos, recursos y servicio de fondo. Mantén los iconos necesarios y excluye herramientas locales del paquete.
 
 Usa JavaScript compatible con Chromium, sangría de dos espacios y mensajes en español. Mantén explícita la diferencia entre cero y dato desconocido. Evita mezclar monedas o inventar datos. Revisa todos los consumidores de módulos compartidos.

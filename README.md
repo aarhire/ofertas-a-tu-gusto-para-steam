@@ -4,6 +4,12 @@ Extensión gratuita en español para Chromium de escritorio. Permite responder �
 
 El motor local aprende de historial, actividad reciente, deseados y votos. Las tarjetas distinguen afinidad, calidad del precio y recomendación. Puedes filtrar, guardar búsquedas, comparar bibliotecas, vigilar objetivos de precio y combinar juegos por afinidad, ahorro, cantidad, variedad, calidad o duración conocida.
 
+## Precios y avisos en el hito interno 7.6
+
+El catálogo público se consulta sin credenciales. Si Steam solo muestra «$», la extensión contrasta cada aplicación con su ficha de precios. Un importe sin confirmar queda fuera del presupuesto y los avisos. Los packs sin divisa acreditada también quedan fuera. No se convierte dinero entre países.
+
+Elige el país y escribe un máximo positivo con uno o dos decimales como máximo, por ejemplo 19,90. Al vigilar, ese importe se convierte en tu límite. Si una consulta queda incompleta, revisa el aviso antes de tomar una decisión. Cambiar de país requiere buscar de nuevo. Los juegos vigilados conservan su región.
+
 ## Instalación para desarrollo
 
 1. Usa la carpeta del código actual. El ZIP de 6.9 es anterior a los motores actuales.
@@ -20,7 +26,7 @@ node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cj
 
 ## Estructura y estado
 
-app.html y app.js coordinan la interfaz y las peticiones. gustos.js, ofertas.js, filtros.js y optimizador.js contienen los motores. background.js comprueba vigilancia y avisos. tests/ reúne pruebas de lógica e integraciones simuladas.
+app.html y app.js coordinan la interfaz. red.js comparte el transporte del catálogo y la confirmación de precios con background.js, que comprueba vigilancia y avisos. gustos.js, ofertas.js, filtros.js y optimizador.js contienen los motores. tests/ reúne pruebas de lógica e integraciones simuladas.
 
 El manifiesto declara 6.9. El hito interno 7.5 conserva la lectura de deseados y elimina las escrituras sobre la cuenta. Las migraciones desde 6.9 y 7.4 conservaron los datos de prueba. Consulta [cambios](CHANGELOG.md), [hoja de ruta](ROADMAP.md) y [pruebas y límites de la validación](PRUEBAS_MANUALES.md).
 

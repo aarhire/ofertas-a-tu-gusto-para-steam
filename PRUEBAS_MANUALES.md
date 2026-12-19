@@ -1,4 +1,36 @@
-# Validación manual del hito 7.5
+# Verificaciones del proyecto
+
+## 7.6 en revisión
+
+### Regresiones con datos ficticios
+
+Desde la raíz, en PowerShell con Node 26 y Git en PATH, ejecuta el comando de README.md. Resultado integrado en Node 26.14.0 de 175/175 pruebas superadas y ninguna omitida. Las 144 pruebas anteriores se conservan con dobles adaptados a los requisitos de moneda, éxito explícito, límite válido y carga de red.js. Las nuevas cubren las cinco divisas, símbolos ambiguos, decimales, caché regional, catálogos parciales y vacíos, 429, 503, desconexión, JSON inválido, tiempo agotado, cancelación, concurrencia, reinicio e interrupción. Los 500 catálogos deterministas forman parte de la suite. No son 500 pruebas adicionales.
+
+### Navegadores reales en perfiles temporales
+
+Desde la raíz, ejecuta cada comando por separado. El script comprueba el identificador de instalación y el contenido de app.js. Usa una tubería local de depuración y perfiles nuevos en el directorio temporal. No carga perfiles personales. Se pueden indicar otras instalaciones con CHROME_BIN y EDGE_BIN.
+
+- `node scripts/validar-navegadores.cjs` prueba la migración desde v7.4-baseline y, si existe el ZIP local, 6.9. Verifica también los enlaces oficiales de deseados sin navegar a Steam. En Chrome y Edge 159 se conservaron 42/42 y 36/36 campos respectivamente por origen en cada navegador.
+- `node scripts/validar-navegadores.cjs --avisos` usa precios ficticios y API reales de almacenamiento, alarmas y notificaciones. Comprueba los identificadores alert y w42, los retira y repite la consulta sin nuevos avisos. Borra y repone la alarma de vigilancia de 180 minutos. Compara los vencimientos de ambas alarmas y el registro diario después de dos reinicios completos. El doble de red debe permitir cargar el icono local. La detección del servicio de Chrome se hace con Target.getTargets después de cargar la extensión por Extensions.loadUnpacked.
+- `node scripts/validar-navegadores.cjs --precios` realiza lecturas públicas en Edge sin credenciales. Contrasta la primera aplicación de cada catálogo con price_overview. Muestra observada en esta validación, sujeta a cambios de Steam.
+
+| País | AppID | Precio | Rebaja |
+|---|---|---|---|
+| ES | 1091500 | 17,99 EUR | 70 % |
+| US | 1091500 | 17,99 USD | 70 % |
+| MX | 1091500 | 299,70 MXN | 70 % |
+| BR | 227300 | 16,74 BRL | 75 % |
+| GB | 1091500 | 14,99 GBP | 70 % |
+
+El símbolo estadounidense requirió confirmación por aplicación. El filtro remoto de precio máximo no se toma como garantía de presupuesto. Se vuelve a filtrar localmente.
+
+### Resultado de avisos y reinicios
+
+Chrome 159.0.8154.108 y Edge 159.0.4402.55 registraron ambos avisos locales y ninguno repetido. Una prueba intermedia detectó que perder la alarma tras arrancar desplazaba la vigilancia 3140 ms en Chrome y 3299 ms en Edge al segundo reinicio. Tras persistir el próximo vencimiento se midieron 0 ms de variación en ambas alarmas, en ambos reinicios y navegadores. Se usó una URL de extensión explícita para el icono y se permitió el acceso local del navegador durante la simulación.
+
+### Límites
+
+La API del navegador permite comprobar qué avisos registra. Queda fuera de esta prueba su presentación visual o sonora por Windows, el paso real de 3 y 24 horas y una caída justo entre la emisión y la persistencia, que podría permitir una repetición. Las pausas HTTP viven en memoria por contexto y ruta. No se usaron cuentas reales. Los resultados históricos de 7.5 se conservan debajo.
 
 ## Cierre de 7.5
 
