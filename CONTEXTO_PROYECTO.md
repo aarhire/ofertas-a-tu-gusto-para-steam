@@ -6,7 +6,9 @@ La referencia `v7.4-baseline` y main se verificaron en el remoto privado y apunt
 
 En app.js, authInfo y sessionData verifican la sesión sin caché. toggleSteamWish comprueba la identidad antes y después del envío. No existe una operación atómica entre la comprobación y el POST. Si cambia la sesión durante el envío, el resultado remoto queda sin confirmar. Los ajustes locales pertenecen al perfil del navegador y se comparten entre cuentas. updateSetting serializa cambios de listas con Web Locks. applySettings incorpora eventos locales de almacenamiento. localOperation trata errores del navegador. readBackup valida y reconstruye los campos permitidos tanto al importar como al exportar.
 
-La candidata pasó 139 pruebas locales. Consulta PRUEBAS_MANUALES.md para el alcance real de las pruebas en Edge. Siguen pendientes Chrome, migración y servicios reales. Los dobles de tests/hito-7.0.test.cjs incluyen identificador textual, token y cookie ficticios y estado HTTP correcto para conservar el caso de escritura legítima.
+La candidata pasó 144 pruebas locales. En el commit 49e4426, toggleSteamWish comprueba también la continuidad de sessionid y detecta cambios transitorios observables. Una respuesta incierta invalida la cuenta del contexto hasta volver a buscar. No presupongas que sessionid identifica a la persona. Las cinco regresiones de esta ronda se encuentran en tests/identidad.test.cjs.
+
+Consulta PRUEBAS_MANUALES.md para la evidencia de Chrome y Edge, cuatro migraciones con datos sintéticos y lecturas públicas de Steam. Quedan pendientes las cuentas autenticadas. Los dobles de tests/hito-7.0.test.cjs incluyen identificador textual, token y cookie ficticios y estado HTTP correcto para conservar el caso de escritura legítima.
 
 La nueva serie de tests/matematicas.test.cjs usa semilla 7501 y 500 catálogos de nueve juegos. Se desconoce la semilla de la comprobación puntual anterior. Consulta AGENTS.md, README.md, CHANGELOG.md, ROADMAP.md y PRUEBAS_MANUALES.md. La descripción histórica siguiente sirve como referencia de 7.4.
 
