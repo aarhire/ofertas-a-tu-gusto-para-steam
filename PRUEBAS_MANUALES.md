@@ -1,5 +1,13 @@
 # Validación manual del hito 7.5
 
+## Cierre de 7.5
+
+En Windows con Node 26 y Git en PATH ejecuta `node scripts/validar-navegadores.cjs` desde la raíz. Usa perfiles temporales aislados y el ZIP histórico local si existe. En 99f8829 se comprobaron Chrome y Edge 159, las cuatro migraciones (36 y 42 campos), los dos estados del enlace, su URL oficial, la apertura solicitada en pestaña nueva y la ausencia de POST y de permiso cookies. El clic se interceptó antes de navegar. La suite local pasó 144/144 tras adaptar los casos del flujo retirado.
+
+El propietario comunicó resultados satisfactorios para reconocimiento de cuenta, sesión cerrada y persistencia de ajustes con importación y exportación. No se atribuyen a navegadores específicos. No se modificaron cuentas de Steam en estas pruebas de desarrollo.
+
+La decisión final elimina el POST y el permiso cookies. Comprueba en una tarjeta individual que el enlace abre la ficha HTTPS de Steam en otra pestaña, sin enviar un cambio ni modificar el estado local. Para comprobar un cambio previo realizado en Steam, repite la búsqueda y contrasta el indicador de deseado. La prueba de hito-7.0 simula esa nueva lectura. Las pruebas de identidad sustituyen los casos del POST retirado por controles de lectura aislada, salida segura y ausencia de escrituras. La evidencia anterior sobre cookies y las propuestas de modificación directa de cuenta son históricas.
+
 ## Validación del 19 de diciembre de 2026
 
 Se probó el código de 49e4426 con perfiles temporales en Windows. Las pruebas sin interfaz se ejecutaron por el protocolo de depuración de Chromium (CDP) mediante una tubería local. Los perfiles personales quedaron fuera de las pruebas. Se bloquearon las conexiones en los escenarios simulados. Las entradas de red por recursos bloqueados eran esperadas.
@@ -41,13 +49,7 @@ La [referencia pública de Valve](https://partner.steamgames.com/doc/webapi) no 
 | Abrir la ficha para que el usuario actúe en Steam | Evita que la extensión envíe el POST | Exige otro paso y cambiaría la función actual. Requiere decisión del propietario |
 | Utilizar una API con cuenta vinculada por el servidor | Permitiría exigir correspondencia en el destino | No se encontró un contrato público aplicable. No se implementó |
 
-Recomendación actual: conservar las comprobaciones y exigir una nueva búsqueda ante resultado incierto. Ante una política de riesgo cero para escrituras desde la extensión, optar por la ficha de Steam previa aprobación. El bloqueo de duplicados cubre una misma pestaña. No automatizar reintentos.
-
-### Comprobaciones personales pendientes
-
-1. En un perfil de prueba, inicia sesión en Steam, deja SteamID y clave vacíos, busca con 20 € y contrasta dos juegos propios y dos deseados conocidos. Si no se acredita la cuenta, comprueba los avisos. Falla si aparecen datos de otra identidad o se presenta una biblioteca inaccesible como verificada.
-2. Cierra la sesión o cambia a otra cuenta de prueba autorizada, conserva el identificador anterior y repite la búsqueda sin pulsar el botón de deseados. Se deben omitir los datos de tienda que no correspondan. Falla si se mezclan listas.
-3. Solo con autorización separada, en una cuenta de prueba estable y sin cambiar de sesión durante el envío, comprueba un alta y una baja de un juego originalmente ausente. Verifica cada resultado directamente en Steam. Si difiere o hay incertidumbre, detente y comprueba la lista antes de continuar.
+Decisión del propietario al cerrar el hito: usar la ficha de Steam. Queda retirada la escritura directa.
 
 ## Evidencia inicial del 18 de diciembre, anterior a la estabilización
 
@@ -76,4 +78,4 @@ No realices escrituras en Steam. Los casos de cambio de wishlist deben probarse 
 | Sesión cerrada | Navegador sin sesión Steam | Abre la extensión sin credenciales, busca ofertas y revisa el aviso de cuenta. No pulses acciones de wishlist. | El estado no da por verificada una biblioteca ausente. Falla si presenta una identidad confirmada. | Pendiente | Pendiente |
 | Presupuesto | País ES, sin marcadores | Busca con 20 €, abre el combinador y elige cantidad. Suma precios, compara saldo y cambia el límite a 15 €. | Sin duplicados ni exceso. Si no hay candidatos, repetir con datos disponibles. | Pendiente | Pendiente |
 
-Para errores de cuota, fallos de lectura y carreras de sesión usa las pruebas simuladas. No llenes el almacenamiento de un perfil personal ni intentes provocar una escritura real. Para una migración desde la versión histórica 6.9 registra por separado el origen exacto y verifica que se mantenga el ID. Consulta también PRUEBAS.md.
+Para errores de cuota, fallos de lectura y cambios de sesión usa las pruebas simuladas. No llenes el almacenamiento de un perfil personal ni intentes provocar una escritura real. Para una migración desde la versión histórica 6.9 registra por separado el origen exacto y verifica que se mantenga el ID. Consulta también PRUEBAS.md.

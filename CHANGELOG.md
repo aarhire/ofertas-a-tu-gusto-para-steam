@@ -2,7 +2,11 @@
 
 Estos hitos internos describen el código disponible. No acreditan publicaciones en tiendas.
 
-## 7.5 · Implementado en rama y pendiente de validación
+## 7.5 · Seguridad e integridad
+
+- Cierre. El propietario confirmó las tres pruebas manuales y eligió gestionar los deseados en la ficha oficial. Eliminados el POST directo, la observación de cookies y el permiso cookies. Se mantiene la lectura, incluida la actualización al repetir la búsqueda.
+
+### Validación anterior a la retirada del POST
 
 - P0-01. Separación de cuenta manual y sesión, lectura verificada de deseados y comprobación antes y después de escribir. Una sesión incierta bloquea la escritura. Un cambio durante el envío exige comprobar Steam.
 - P1-01. Escrituras por campo, Web Locks para listas compartidas, sincronización entre pestañas y protección de borradores. La detección automática de cuenta deja de guardar el SteamID junto con todos los campos.

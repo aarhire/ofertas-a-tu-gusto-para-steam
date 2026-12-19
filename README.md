@@ -10,7 +10,7 @@ El motor local aprende de historial, actividad reciente, deseados y votos. Las t
 2. En Chrome abre `chrome://extensions` o en Edge `edge://extensions`. Activa el modo de desarrollador y pulsa **Cargar descomprimida**.
 3. Selecciona la raíz que contiene manifest.json. Pulsa el icono de la extensión.
 4. Elige país e introduce 20 como precio máximo. Pulsa **Buscar ofertas** y abre **Combinar ofertas con mi presupuesto**. El límite se aplica a la suma de la cesta.
-5. Para personalizar, inicia sesión en Steam. Consulta [LEEME.md](LEEME.md) para alternativas de cuenta y filtros. Las acciones de wishlist pueden modificar Steam.
+5. Para personalizar, inicia sesión en Steam. Consulta [LEEME.md](LEEME.md) para alternativas de cuenta y filtros. La wishlist se gestiona en la ficha oficial de Steam. Repite la búsqueda para actualizar los deseados.
 
 No requiere compilación. Se necesita conexión para consultar datos externos. Node.js 26 permite ejecutar las pruebas locales desde PowerShell.
 
@@ -22,9 +22,9 @@ node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cj
 
 app.html y app.js coordinan la interfaz y las peticiones. gustos.js, ofertas.js, filtros.js y optimizador.js contienen los motores. background.js comprueba vigilancia y avisos. tests/ reúne pruebas de lógica e integraciones simuladas.
 
-El manifiesto declara 6.9. La candidata 7.5 pasó 144 pruebas locales, incluidas las 109 originales. Chrome y Edge conservaron los datos sintéticos al actualizar desde 6.9 y 7.4. Las consultas reales a Steam fueron anónimas y de solo lectura. Quedan pendientes las cuentas autenticadas y la aprobación. Consulta [cambios](CHANGELOG.md), [hoja de ruta](ROADMAP.md) y [pruebas y límites de la validación](PRUEBAS_MANUALES.md).
+El manifiesto declara 6.9. El hito interno 7.5 conserva la lectura de deseados y elimina las escrituras sobre la cuenta. Las migraciones desde 6.9 y 7.4 conservaron los datos de prueba. Consulta [cambios](CHANGELOG.md), [hoja de ruta](ROADMAP.md) y [pruebas y límites de la validación](PRUEBAS_MANUALES.md).
 
-Si Steam cambia de cuenta, revisa el SteamID configurado y repite la búsqueda. Si la sesión cambia durante un envío, comprueba los deseados en Steam antes de reintentar. No introduzcas secretos en nombres de perfiles o búsquedas. Las copias conservan esos textos.
+Si Steam cambia de cuenta, revisa el SteamID configurado y repite la búsqueda. No introduzcas secretos en nombres de perfiles o búsquedas. Las copias conservan esos textos.
 
 Las rutas y el HTML de Steam pueden cambiar. Las bibliotecas privadas y los datos incompletos limitan las recomendaciones. No se convierten divisas. La afinidad es una puntuación heurística. Los mínimos de IsThereAnyDeal pueden incluir otras tiendas. Las alarmas dependen del navegador.
 

@@ -5,7 +5,7 @@ Los números identifican hitos internos. El manifiesto declara 6.9. La aprobaci�
 | Hito | Estado | Alcance y condición de cierre |
 |---|---|---|
 | 7.4 | Implementación completada, validación externa pendiente | Filtros avanzados y juegos en común. Recuperación en `v7.4-baseline`. |
-| 7.5 | Candidata pendiente de aprobación | Identidad, sincronización, almacenamiento y copias. Verificados Chrome y Edge en perfiles aislados, migraciones y lecturas anónimas. Faltan pruebas autenticadas y valoración del riesgo residual del POST. |
+| 7.5 | Validado | Identidad, sincronización, almacenamiento y copias. Pruebas del propietario satisfactorias. Las modificaciones de deseados se realizan en Steam. |
 | 7.6 | Pendiente de implementación | Validar moneda y respuestas HTTP del aviso diario, programación de alarmas, objetivos de vigilancia y caché regional. |
 | 7.7 | Pendiente de implementación | Mejorar cobertura de etiquetas y packs, aclarar bibliotecas parciales, comprobar duración y comparar la mejor opción individual con la combinación. |
 | 7.8 | Pendiente de implementación | Facilitar la primera búsqueda, medir tiempos y memoria, revisar teclado, lector de pantalla, zoom y ventanas estrechas. |
