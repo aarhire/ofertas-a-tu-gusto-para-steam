@@ -265,14 +265,19 @@ test('sin índice de etiquetas la página conserva votos directos y deseados y o
 
 test('los cambios simulados de wishlist recalculan juegos parecidos y el perfil de avisos sin dejar pesos residuales', async () => {
   const rows = [deal('1'), deal('2')], byId = { 1: ['Puzzle'], 2: ['Puzzle'] };
-  const { ctx, games, state } = await page({ rows, byId });
-  ctx.chrome.cookies = { get: async () => ({ value: 'simulada' }) };
-  ctx.fetch = async () => ({ ok: true, json: async () => ({ success: true }) });
-  await ctx.toggleSteamWish('1', {});
+  const wishIds = [];
+  const { ctx, games, state, nodes } = await page({ rows, byId, wishIds });
+  assert.match(nodes.list.innerHTML, /Gestionar wishlist en Steam/);
+  // Solo Steam modifica la lista. La extensión vuelve a leerla en la búsqueda siguiente.
+  wishIds.push('1');
+  await ctx.run();
+  assert.match(nodes.list.innerHTML, /En tu wishlist · Ver en Steam/);
   assert.ok(games().every(g => g.s > 0));
   assert.deepEqual(state.profWish, ['1']);
   assert.equal(state.profP.Puzzle, 1);
-  await ctx.toggleSteamWish('1', {});
+  wishIds.pop();
+  await ctx.run();
+  assert.doesNotMatch(nodes.list.innerHTML, /En tu wishlist · Ver en Steam/);
   assert.deepEqual(state.profWish, []);
   assert.deepEqual(state.profP, {});
   assert.ok(games().every(g => g.noData));

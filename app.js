@@ -932,8 +932,7 @@ function render(items, preview = false) {
     const w = preview || common || g.bundle ? '' : watching.has(g.id)
       ? '<button class="wbtn" disabled>✓ Vigilando</button>'
       : `<button class="wbtn" data-focus="watch-${esc(g.id)}" aria-label="Vigilar ${esc(g.name)}" title="Avisarme cuando baje de precio" data-id="${esc(g.id)}" data-name="${esc(g.name)}" data-img="${esc(safeImg(g.img))}">★ Vigilar</button>`;
-    const wishLabel = g.wished ? 'Quitar de mi wishlist' : 'A mi wishlist de Steam';
-    const sw = preview || common || g.bundle ? '' : `<button class="swbtn" data-focus="wish-${esc(g.id)}" aria-label="${wishLabel} · ${esc(g.name)}" data-sw="${esc(g.id)}" title="Se guarda en tu cuenta de Steam">${g.wished ? '♥' : '♡'} ${wishLabel}</button>`;
+    const sw = preview || common ? '' : steamWishLink(g);
     const hide = !preview && mode === 'deals' ? `<button class="hbtn" data-focus="hide-${esc(g.id)}" aria-label="Ocultar ${esc(g.name)}" data-hide="${esc(g.id)}">✕ Ocultar</button>` : '';
     const pref = preview || g.bundle ? '' : [1, -1].map(sign =>
       `<button class="sec pref" data-focus="vote-${esc(g.id)}-${sign}" aria-label="${sign > 0 ? 'Más como este' : 'Menos como este'} · ${esc(g.name)}" data-game="${esc(g.id)}" data-sign="${sign}" aria-pressed="${votes[g.id]?.sign === sign}">${sign > 0 ? 'Más como este' : 'Menos como este'}</button>`).join('');
@@ -2055,68 +2054,11 @@ async function importWishlist() {
   finally { setBusy(false); }
 }
 
-// La cookie detecta discontinuidades, pero solo authInfo acredita la cuenta.
-const pendingWishlist = new Set();
-async function toggleSteamWish(id, btn) {
-  const g = done.find(x => x.id === id);
-  if (!g || pendingWishlist.has(id)) return;
-  const origin = ctx;
-  const sid = origin?.accountId;
-  const add = !g.wished;
-  const url = `https://store.steampowered.com/api/${add ? 'addtowishlist' : 'removefromwishlist'}`;
-  const readCookie = () => chrome.cookies.get({ url, name: 'sessionid' });
-  const changes = chrome.cookies?.onChanged;
-  let changed = false, sent = false, confirmed = false;
-  const observe = ({ cookie }) => {
-    if (cookie.name === 'sessionid' && ['steampowered.com', 'store.steampowered.com'].includes(cookie.domain.replace(/^\./, '')))
-      changed = true;
-  };
-  const current = () => !changed && ctx === origin && origin?.accountId === sid && done.includes(g) &&
-    /^\d{17}$/.test(sid) && $('sid').value.trim() === sid;
-  const blocked = 'No se pudo verificar la sesión de esta cuenta. Revisa el SteamID, inicia sesión y vuelve a buscar.';
-  const uncertain = 'No se pudo confirmar el cambio. Comprueba tu wishlist en Steam y vuelve a buscar.';
-  pendingWishlist.add(id);
-  btn.disabled = true;
-  try {
-    if (!current()) return status(blocked);
-    changes?.addListener(observe);
-    const ck = await readCookie();
-    const verify = async () => (await authInfo())?.steamid === sid &&
-      (await readCookie())?.value === ck.value && current();
-    if (!ck?.value || !await verify()) return status(blocked);
-    sent = true;
-    const r = await fetch(url, {
-      method: 'POST', credentials: 'include', redirect: 'error',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ sessionid: ck.value, appid: id })
-    });
-    const j = await r.json().catch(() => null);
-    if (!r.ok || (j?.success !== true && j?.success !== 1) || !await verify()) return status(uncertain);
-    confirmed = true;
-    g.wished = add;
-    if (ctx) {
-      if (add) ctx.wishIds.add(id); else ctx.wishIds.delete(id);
-      ctx.sample.desired = Gustos.sample([], ctx.wishIds).desired;
-      if (add && !cache[id] && g.tagList.length && (g.hasBulkTags || mode === 'manual')) cache[id] = tagInfo(g.tagList);
-      Object.assign(ctx, Gustos.learn(ctx.sample, cache, selectedProfile()));
-      refreshAnalysis();
-      applyVotes();
-      if (origin.searchAt) await withProfileLock(async () => {
-        if ((await store.get('profileAt')).profileAt === origin.searchAt && ctx === origin)
-          await store.set(alertProfile());
-      });
-    }
-    status(add ? `«${g.name}» añadido a tu wishlist de Steam.` : `«${g.name}» quitado de tu wishlist de Steam.`);
-    view();
-  } catch {
-    status(confirmed ? 'Steam confirmó el cambio. Vuelve a buscar para actualizar el perfil local.' :
-      sent ? uncertain : blocked);
-  } finally {
-    if (sent && !confirmed) origin.accountId = null;
-    changes?.removeListener(observe);
-    pendingWishlist.delete(id);
-    btn.disabled = false;
-  }
+// La decisión final y la identificación de la cuenta corresponden a Steam.
+function steamWishLink(g) {
+  if (g.bundle || !/^[1-9]\d*$/.test(g.id) || !Number.isSafeInteger(Number(g.id))) return '';
+  const label = g.wished ? 'En tu wishlist · Ver en Steam' : 'Gestionar wishlist en Steam';
+  return `<a class="swbtn" data-focus="wish-${g.id}" aria-label="${label} · ${esc(g.name)} (nueva pestaña)" href="https://store.steampowered.com/app/${g.id}" target="_blank" rel="noopener noreferrer" title="Revisa tu cuenta en Steam y vuelve a buscar tras cambiar tus deseados">${g.wished ? '♥' : '♡'} ${label}</a>`;
 }
 
 function renderSaved() {
@@ -2452,8 +2394,6 @@ function readBackup(data) {
       if (game) return saveVotes(current => Gustos.vote(current, game, Number(pref.dataset.sign)));
       return;
     }
-    const sb = e.target.closest('.swbtn');
-    if (sb) { toggleSteamWish(sb.dataset.sw, sb); return; }
     const hb = e.target.closest('.hbtn');
     if (hb) return updateSetting('hidden', [], list => [...new Set([...list, hb.dataset.hide])]).then(list => {
       hidden = new Set(list); view();
