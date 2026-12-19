@@ -6,7 +6,7 @@ const path = require('node:path');
 const A = '1'.repeat(17), B = '2'.repeat(17);
 
 function page() {
-  const fields = { sid: { value: A }, key: { value: 'simulada' }, fam: { value: '' } };
+  const fields = { sid: { value: A }, key: { value: 'simulada' }, fam: { value: '' }, max: { value: '20' } };
   const state = { active: A, posts: [], configs: [], reads: 0 };
   const c = vm.createContext({
     window: { fetch() {}, addEventListener() {} }, URLSearchParams, Gustos: require('../gustos.js'),
@@ -49,6 +49,18 @@ function page() {
   };
   return { c, fields, state, search, readSession };
 }
+
+test('7.6 · importar deseados no cambia la divisa del límite durante la lectura', async () => {
+  const { c, state } = page();
+  state.onRead = () => vm.runInContext("cc = 'MX'", c);
+  let written = 0;
+  c.hoverInfo = async () => ({ name: 'Juego' });
+  c.addWatched = async rows => { written += rows.length; };
+  c.refreshWish = async () => {};
+  await c.importWishlist();
+  assert.equal(written, 0);
+  assert.match(state.message, /país/);
+});
 
 test('7.5 · una lectura incompleta no acredita una wishlist vacía', async () => {
   const { c, readSession, search, state } = page();

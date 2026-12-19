@@ -1,4 +1,4 @@
-// Las peticiones a Steam salen con tus cookies, como si navegaras tú (sin ellas parecen un robot)
+// Las lecturas de sesión necesitan cookies. Red omite credenciales en las consultas públicas.
 const _fetch = window.fetch.bind(window);
 window.fetch = (u, o = {}) => _fetch(u, String(u).includes('steampowered.com') ? Object.assign({ credentials: 'include' }, o) : o);
 const $ = id => document.getElementById(id);
@@ -335,19 +335,17 @@ function parseRows(html) {
     const ids = (a.dataset.dsAppid || '').split(',').filter(Boolean);
     const p = a.querySelector('[data-price-final]');
     const rawPrice = p?.dataset.priceFinal;
-    const currency = REGIONS[cc][1];
-    const declared = p?.dataset.priceCurrency || p?.dataset.currency || a.dataset.priceCurrency || a.dataset.currency;
-    const validPrice = /^\d+$/.test(rawPrice) && Number.isSafeInteger(Number(rawPrice)) &&
-      (!declared || declared.trim().toUpperCase() === currency) &&
-      Ofertas.matchesCurrency(a.querySelector('.discount_final_price')?.textContent, currency);
+    const money = Ofertas.steamPrice(cc, rawPrice, a.querySelector('.discount_final_price')?.textContent,
+      [p?.dataset.priceCurrency, p?.dataset.currency, a.dataset.priceCurrency, a.dataset.currency],
+      [p?.dataset.country, p?.dataset.cc, p?.dataset.region, a.dataset.country, a.dataset.cc, a.dataset.region]);
     const discount = p?.dataset.discount;
     const minutes = a.dataset.durationMinutes;
     const rev = (a.querySelector('.search_review_summary')?.dataset.tooltipHtml || '');
     const y = (a.querySelector('.search_released')?.textContent || '').match(/\b(?:19|20)\d{2}\b/);
     const it = {
-      price: validPrice ? Number(rawPrice) / 100 : null, currency,
-      originalCents: validPrice ? Ofertas.originalCents(p.dataset.priceOriginal,
-        a.querySelector('.discount_original_price')?.textContent, currency) : null,
+      ...money,
+      originalCents: money.currency ? Ofertas.originalCents(p.dataset.priceOriginal,
+        a.querySelector('.discount_original_price')?.textContent, money.currency) : null,
       durationMinutes: /^\d+$/.test(minutes) && Number.isSafeInteger(+minutes) && +minutes > 0 ? +minutes : null,
       name: a.querySelector('.title')?.textContent.trim() || '',
       off: a.querySelector('.discount_pct')?.textContent.trim() || (/^\d{1,3}$/.test(discount) ? `${discount}%` : ''),
@@ -362,6 +360,10 @@ function parseRows(html) {
       if (value === 'true' || value === 'false') it[key] = value === 'true';
     }
     it.offN = Ofertas.discount(it);
+    if (it.offN === null || (discount != null && (!/^\d{1,3}$/.test(discount) || it.offN !== Number(discount)))) {
+      it.off = '';
+      it.offN = null;
+    }
     it.orig = it.price != null ? (it.offN > 0 && it.offN < 100 ? it.price / (1 - it.offN / 100) : it.price) : null;
     if (bid) return Object.assign(it, {
       id: 'b' + bid, bundle: true, apps: ids, url: `https://store.steampowered.com/bundle/${bid}`,
@@ -373,7 +375,8 @@ function parseRows(html) {
       img: a.querySelector('.search_capsule img')?.getAttribute('src') || `https://cdn.cloudflare.steamstatic.com/steam/apps/${ids[0]}/header.jpg`
     });
   }).filter(Boolean);
-  return { items, count: rows.length };
+  const rejected = items.filter(item => item.price === null && item.pendingCents == null).length;
+  return { items, count: rows.length, rejected };
 }
 
 let partialSearch = false, gap = 200, lanes = 3, searchCount = 500;
@@ -394,49 +397,60 @@ async function paced(fn, job) {
 }
 
 async function fetchSearch(u, job) {
-  let status = 0;
-  for (const wait of [0, 4000, 12000]) {
-    if (wait) await sleep(wait, job);
-    const r = await fetch(u, request(job)), txt = await r.text();
+  check(job);
+  try {
+    return await Red.catalog(u, job?.signal);
+  } catch (e) {
     check(job);
-    status = r.status;
-    if (r.ok) {
-      try {
-        const j = JSON.parse(txt);
-        if (typeof j.results_html === 'string' && j.success !== false && j.success !== 0)
-          return { html: j.results_html, total: j.total_count ?? null };
-      } catch (e) {
-        if (txt.includes('search_result_row')) return { html: txt, total: null };
-        if (!txt.trim()) return { html: '', total: null };
-      }
-    }
     gap = Math.min(2000, gap * 2); lanes = 1;
+    throw e;
   }
-  throw blockError(u, status);
 }
 
 async function searchStore(extra, limit = 10000, opts = {}) {
   const { job } = opts;
   check(job);
-  const incomplete = () => { check(job); opts.partial = true; partialSearch = true; };
+  let stopped = false;
+  const incomplete = message => {
+    check(job);
+    opts.partial = true;
+    partialSearch = true;
+    if (job && message) job.warning ||= message;
+  };
   const P = opts.prog, tick = () => { if (P && (!job || job === searchJob)) { P.done++; if (opts.onPage) opts.onPage(); } };
   const get = async (start, strict) => {
     const u = `https://store.steampowered.com/search/results/?query&start=${start}&count=${searchCount}&cc=${cc.toLowerCase()}&l=spanish&infinite=1${extra}`;
     try {
+      if (stopped) return { items: [], count: 0 };
       const { html, total } = await paced(() => fetchSearch(u, job), job);
       check(job);
       const page = Object.assign(parseRows(html), { total });
+      if ((!page.count && total !== 0) || (page.count && total === 0))
+        throw new Error('Steam devolvió un catálogo incoherente.');
+      const needsPrices = !extra.includes('&tags=');
+      const missing = needsPrices && page.items.some(g => g.pendingCents != null)
+        ? await ConfirmarPrecios.lote(page.items, cc, job?.signal) : 0;
+      check(job);
+      if (needsPrices && (missing || page.rejected)) incomplete('Hay precios sin confirmar para esta región.');
       opts.onRows?.(page.items);
       return page;
     } catch (e) {
       if (strict) throw e;
-      incomplete();
+      stopped = true;
+      incomplete(e.message);
       return { items: [], count: 0, total: null };
     } finally { tick(); }
   };
   if (P && !opts.estimated) P.planned += 1;
   // se pide una página grande; si Steam no la admite, se vuelve a 100
-  const first = await get(0, true).catch(async e => { check(job); if (searchCount > 100) { searchCount = 100; return get(0, true); } throw e; });
+  const first = await get(0, true).catch(async e => {
+    check(job);
+    if (!e.limited && [400, 413].includes(e.http) && searchCount > 100) {
+      searchCount = 100;
+      return get(0, true);
+    }
+    throw e;
+  });
   check(job);
   const out = new Map();
   first.items.forEach(i => out.set(i.id, i));
@@ -466,22 +480,28 @@ async function searchStore(extra, limit = 10000, opts = {}) {
     await pool([...starts.keys()], 3, async i => { pages[i] = await get(starts[i]); }, job);
     check(job);
     pages.forEach((p, i) => {
-      if (p.count < Math.min(step, first.total - starts[i])) incomplete();
+      if (p.total !== first.total || p.count < Math.min(step, first.total - starts[i])) incomplete();
+      const before = out.size;
       p.items.forEach(item => out.set(item.id, item));
+      if (p.count && out.size === before) incomplete();
     });
   }
   return [...out.values()];
 }
 
 function cachedOffers(entries, region, ceiling, packs, now) {
-  return Array.isArray(entries) && entries.find(e => e.region === region && e.packs === packs &&
-    e.ceiling >= ceiling && now - e.t < CACHE_MS);
+  // Las entradas anteriores al 7.6 inferían la moneda a partir del país.
+  return Array.isArray(entries) && entries.find(e => e?.pricesVerified === true && e.region === region && e.packs === packs &&
+    e.ceiling >= ceiling && e.t <= now && now - e.t < CACHE_MS && Array.isArray(e.items) &&
+    e.items.every(item => item && (item.region == null || item.region === region) &&
+      (item.country == null || item.country === region) && Ofertas.currentCents(item, Ofertas.currencyFor(region)) > 0));
 }
 
 function updateCache(entries, next) {
   const kept = [], encoder = new TextEncoder();
   let bytes = 0;
-  for (const e of [next, ...(Array.isArray(entries) ? entries : [])]) {
+  for (const e of [{ ...next, pricesVerified: true }, ...(Array.isArray(entries) ? entries : [])]) {
+    if (!e?.pricesVerified) continue;
     if (next.t - e.t >= CACHE_MS || cachedOffers(kept, e.region, e.ceiling, e.packs, next.t)) continue;
     const size = encoder.encode(JSON.stringify(e)).length;
     if (bytes + size > 4 * 1024 * 1024) continue;
@@ -494,12 +514,12 @@ function updateCache(entries, next) {
 
 async function loadDeals(ceiling, withPacks, job) {
   const region = cc;
-  let { dc } = job?.refresh ? { dc: [] } : await store.get('dc');
+  let { dc } = await store.get('dc');
   check(job);
   let changed = false;
   // Las páginas de packs pueden estar limitadas aunque los juegos estén completos.
   async function category(packs) {
-    const hit = cachedOffers(dc, region, ceiling, packs, Date.now());
+    const hit = !job?.refresh && cachedOffers(dc, region, ceiling, packs, Date.now());
     if (hit) {
       // Antes de 7.4 se guardaba cero también cuando faltaba el recuento.
       const items = hit.reviewCounts ? hit.items : hit.items.map(g => g.votes === 0 ? { ...g, votes: null } : g);
@@ -510,7 +530,8 @@ async function loadDeals(ceiling, withPacks, job) {
     const query = packs ? '&category1=996' : '&specials=1&category1=998';
     const rows = await searchStore(query + '&maxprice=' + ceiling, packs ? 400 : 10000, opts);
     check(job);
-    const items = rows.filter(c => c.price > 0 && c.price <= ceiling && (!c.bundle || Ofertas.discount(c) > 0));
+    const items = rows.filter(c => Ofertas.currentCents(c, Ofertas.currencyFor(region)) > 0 &&
+      c.price <= ceiling && (!c.bundle || Ofertas.discount(c) > 0));
     if (!opts.partial) {
       dc = updateCache(dc, { region, ceiling, packs, items, reviewCounts: true, t: Date.now() });
       changed = true;
@@ -525,11 +546,15 @@ async function loadDeals(ceiling, withPacks, job) {
     catch (err) { check(job); await logErr(err, 'caché de ofertas'); }
   }
   check(job);
-  if (games.status === 'rejected') throw games.reason;
-  if (packs.status === 'rejected') partialSearch = true;
+  if (games.status === 'rejected' && !packs.value?.length) throw games.reason;
+  for (const result of [games, packs]) {
+    if (result.status !== 'rejected') continue;
+    partialSearch = true;
+    if (job) job.warning ||= result.reason?.message;
+  }
   // La caché se escribe al confirmar la búsqueda. Las anotaciones de cuenta,
   // afinidad y biblioteca pertenecen solo a las tarjetas de esta página.
-  return games.value.concat(packs.value || []).map(row => ({ ...row }));
+  return (games.value || []).concat(packs.value || []).map(row => ({ ...row }));
 }
 
 /* ---------- puntuación y filtros ---------- */
@@ -1193,12 +1218,13 @@ async function ensureTag(name, job) {
     const tm = { ...(job?.staged.tm || (await store.get('tm')).tm || {}) };
     check(job);
     let e = tm[key];
-    if (!e || e.skip || Date.now() - e.t >= CACHE_MS) {
+    const opts = { job };
+    if (job?.refresh || !e || e.skip || Date.now() - e.t >= CACHE_MS) {
       status(`Buscando ofertas con la etiqueta «${name}»…`);
-      const items = await searchStore(`&specials=1&category1=998&maxprice=${runM}&tags=${info.id}`, 10000, { job });
+      const items = await searchStore(`&specials=1&category1=998&maxprice=${runM}&tags=${info.id}`, 10000, opts);
       check(job);
       e = tm[key] = { t: Date.now(), ids: items.map(i => i.id) };
-      if (!partialSearch) {
+      if (!opts.partial && !partialSearch) {
         if (job) job.staged.tm = tm;
         else await store.set({ tm });
       }
@@ -1212,9 +1238,9 @@ async function ensureTag(name, job) {
         if (c.apps.some(id => set.has(id))) setTags(c, [...c.tagList, name]);
       } else if (set.has(c.id) && !c.tagList.includes(name)) setTags(c, [...c.tagList, name]);
     });
-    queriedTags.add(name);
+    if (!opts.partial) queriedTags.add(name);
     applyVotes();
-    status(`Etiqueta «${name}» lista.`);
+    status(opts.partial ? `Etiqueta «${name}» incompleta.` : `Etiqueta «${name}» lista.`);
   } catch (err) { check(job); logErr(err); status(err.message); }
   finally { if (!job) setBusy(false); }
 }
@@ -1579,19 +1605,26 @@ async function tagMembership(max, map, queries, job) {
     const key = `69:${cc}:${m}:${name}`;
     try {
       let e = tm[key];
-      if (!e || e.skip) {
-        const items = await searchStore(`&specials=1&category1=998&maxprice=${m}&tags=${ids[name.toLowerCase()].id}`, 10000,
-          { job, prog: TP, onPage: tick, estimated: true });
+      const opts = { job, prog: TP, onPage: tick, estimated: true };
+      if (job?.refresh || !e || e.skip) {
+        const items = await searchStore(`&specials=1&category1=998&maxprice=${m}&tags=${ids[name.toLowerCase()].id}`, 10000, opts);
         check(job);
-        e = tm[key] = { t: now, ids: items.map(i => i.id) };
+        e = { t: now, ids: items.map(i => i.id) };
+        if (!opts.partial) tm[key] = e;
       } else { TP.done += 2; tick(); }
-      used.push(name);
+      if (opts.partial) failed++;
+      else used.push(name);
       e.ids.forEach(id => (map[id] = map[id] || []).push(name));
-    } catch (err) { check(job); failed++; }
+    } catch (err) {
+      check(job);
+      failed++;
+      if (job) job.warning ||= err.message;
+    }
     ++k;
     status(`Cruzando tus etiquetas con las ofertas… ${k}/${names.length}`);
   }, job);
   check(job);
+  if (failed) partialSearch = true;
   if (!partialSearch) {
     if (job) job.staged.tm = tm;
     else await store.set({ tm });
@@ -1618,6 +1651,11 @@ async function countOf(m) {
 
 function failSearch(job, error) {
   if (job !== searchJob) return;
+  if (job.previous?.done.length && !job.committing) {
+    cancelSearch();
+    status(redact(error.message || 'No se pudo completar la búsqueda.') + ' Se muestran los resultados anteriores.');
+    return;
+  }
   reset();
   ctx = null;
   logErr(error);
@@ -1650,7 +1688,6 @@ async function run(refresh = false, savedSearch = null) {
   job.minPress = f.minPress;
   try {
     job.refresh = refresh === true;
-    if (job.refresh) job.staged = { tm: {}, dc: [] };
     const t0 = Date.now(), ms = {};
     const m = Math.ceil(max), withPacks = $('packs').checked;
     DP = { done: 0, planned: 0 };
@@ -1683,7 +1720,8 @@ async function run(refresh = false, savedSearch = null) {
     const mine = all.filter(markOwned);
     const cands = dedupe(mine.filter(c => ($('packs').checked || !c.bundle) && passes(c, f) && !hidden.has(c.id)));
     if (!cands.length && partialSearch) {
-      $('emptyText').textContent = 'Búsqueda incompleta. Repite la búsqueda o reduce el presupuesto.';
+      if (job.previous?.done.length) return failSearch(job, new Error('Búsqueda incompleta. ' + (job.warning || '')));
+      $('emptyText').textContent = 'Búsqueda incompleta. ' + (job.warning || 'Repite la búsqueda o reduce el presupuesto.');
       return status($('emptyText').textContent);
     }
     const profileData = { ...alertProfile(), profileAt: t0, ownedArr: [...ctx.ownedIds], lastMax: max, lastCC: cc };
@@ -1815,14 +1853,14 @@ async function run(refresh = false, savedSearch = null) {
     const fl = readFeatures();
     ['minUser', 'minPress', 'yFrom', 'yTo', 'minOff', 'kind'].forEach(k => { if ($(k).value) fl[k] = $(k).value; });
     const shown = filters.length ? candidates().length : done.length;
-    await commitSearch(job, { ...profileData, tags: cache, lastIds, lastReport: { at: Date.now(), auth: ctx.auth, cc, max, packs: withPacks, found, shown, fullTags, coverage, partial: partialSearch, filtros: fl,
+    await commitSearch(job, { ...profileData, tags: cache, ...(partialSearch ? {} : { lastIds }), lastReport: { at: Date.now(), auth: ctx.auth, cc, max, packs: withPacks, found, shown, fullTags, coverage, partial: partialSearch, filtros: fl,
       ms: { ctx: ms.ctx, deals: ms.deals, tags: ms.tags, total: Date.now() - t0 } } });
     ctx.searchAt = t0;
     setBar(100);
     if (!done.length) $('emptyText').textContent = 'Ningún resultado cumple la nota de prensa. Reduce el mínimo o repite para comprobar más juegos.';
     view();
     status(`Listo: ${done.length} ofertas y packs analizados (${found} encontrados, ${found - mine.length} ya los tienes).` + ctx.famMsg + pressMsg +
-      coverage + profileHint() + (partialSearch ? ' La búsqueda puede estar incompleta por límites de consulta o páginas sin verificar. Prueba con un presupuesto menor.' : '') +
+      coverage + profileHint() + (partialSearch ? ' Búsqueda incompleta. ' + (job.warning || 'Hay límites de consulta o páginas sin verificar.') : '') +
       ` Tiempos: tus gustos ${secs(ms.ctx)}, ofertas ${secs(ms.deals)}, etiquetas hasta ${secs(ms.tags)}, total ${secs(Date.now() - t0)}.`);
   } catch (e) { failSearch(job, e); }
   finally { endSearch(job); }
@@ -1842,13 +1880,20 @@ async function manual() {
     ctx = context;
     status(`Buscando «${q}»…`);
     const t = encodeURIComponent(q);
-    const [games, packs] = await Promise.all([
+    const [games, packs] = await Promise.allSettled([
       searchStore(`&term=${t}&category1=998`, 100, { job, onRows: rows => preview(job, dedupe(rows)) }),
-      searchStore(`&term=${t}&category1=996`, 100, { job }).catch(() => [])
+      searchStore(`&term=${t}&category1=996`, 100, { job })
     ]);
     check(job);
-    const items = dedupe([...games.slice(0, 40), ...packs.slice(0, 10)]);
+    for (const result of [games, packs]) {
+      if (result.status !== 'rejected') continue;
+      partialSearch = true;
+      job.warning ||= result.reason?.message;
+    }
+    const warning = partialSearch ? 'Búsqueda incompleta. ' + (job.warning || 'Solo se pudo revisar parte del catálogo.') : '';
+    const items = dedupe([...(games.value || []).slice(0, 40), ...(packs.value || []).slice(0, 10)]);
     if (!items.length) {
+      if (warning) return failSearch(job, new Error(warning));
       $('emptyText').textContent = 'Prueba con un nombre más corto o revisa la ortografía.';
       return status(`Sin resultados para «${q}».`);
     }
@@ -1874,7 +1919,8 @@ async function manual() {
     done = items.map(c => (c.press = meta[c.id] ?? null, c));   // orden de relevancia de Steam
     applyVotes();
     view();
-    status(`${items.length} resultados para «${q}», en el orden de relevancia de Steam.` + ctx.famMsg + profileHint());
+    status(`${items.length} resultados para «${q}», en el orden de relevancia de Steam.` + ctx.famMsg + profileHint() +
+      (warning ? ' ' + warning : ''));
   } catch (e) { failSearch(job, e); }
   finally { endSearch(job); }
 }
@@ -1915,11 +1961,13 @@ function renderWish() {
   const active = document.activeElement;
   const focusKey = $('wish').contains?.(active) && active?.dataset?.focus;
   $('wish').innerHTML = wish.length ? wish.map(w => {
-    const p = wishPrices[w.id], hit = p && p.price <= w.target;
+    const cached = wishPrices[w.id];
+    const p = cached?.cc === w.cc && cached.currency === REGIONS[w.cc][1] ? cached : null;
+    const hit = p && p.price <= w.target;
     return `<div class="wrow${hit ? ' hit' : ''}">
       <img src="${esc(safeImg(w.img))}" data-id="${esc(w.id)}" alt="">
       <div><a class="name" data-focus="name-${esc(w.id)}" href="https://store.steampowered.com/app/${esc(w.id)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><b>${esc(w.name)}</b></a>
-        <div class="cur">${p ? `Ahora: ${new Intl.NumberFormat("es-ES", { style: "currency", currency: REGIONS[w.cc][1] }).format(p.price)}${p.off ? ` (-${p.off}%)` : ''}${hit ? ' · ¡por debajo de tu límite!' : ''}` : 'Precio no disponible'}</div></div>
+        <div class="cur">${p ? `Precio consultado: ${new Intl.NumberFormat("es-ES", { style: "currency", currency: REGIONS[w.cc][1] }).format(p.price)}${p.off ? ` (-${p.off}%)` : ''}${hit ? ' · Dentro de tu límite' : ''}` : 'Precio no disponible'}</div></div>
       <label class="wt">${w.cc} · Avisar si ≤ (${REGIONS[w.cc][1]})<input class="wt-in" data-focus="limit-${esc(w.id)}" aria-label="Límite de ${esc(w.name)} en ${REGIONS[w.cc][1]}" data-id="${esc(w.id)}" value="${esc(String(w.target).replace('.', ','))}" inputmode="decimal"></label>
       <button class="del" data-focus="remove-${esc(w.id)}" aria-label="Quitar ${esc(w.name)} de vigilancia" data-id="${esc(w.id)}">Quitar</button></div>`;
   }).join('') : '<p class="hint">Todavía no vigilas ningún juego.</p>';
@@ -1932,7 +1980,13 @@ function renderWish() {
   }
 }
 async function refreshWish() {
-  try { wishPrices = (await chrome.runtime.sendMessage({ type: 'check' })) || {}; } catch (e) {}
+  try {
+    const result = await chrome.runtime.sendMessage({ type: 'check' });
+    if (result?.prices) wishPrices = result.prices;
+    $('wishStatus').textContent = result?.error || result?.warning || '';
+  } catch {
+    $('wishStatus').textContent = 'No se pudo actualizar la vigilancia. Los precios anteriores pueden haber cambiado.';
+  }
   renderWish();
 }
 async function saveWish(update) {
@@ -2011,11 +2065,15 @@ async function copyReport() {
 }
 
 function watchTarget() {
-  const value = num($('max').value);
-  return Number.isFinite(value) && value > 0 ? value : 15;
+  const { limit, error } = readBudget();
+  if (!error) return limit;
+  status('No se guardó la vigilancia. ' + error);
+  return null;
 }
 
 async function importWishlist() {
+  const region = cc, target = watchTarget();
+  if (target === null) return;
   setBusy(true);
   try {
     status('Leyendo tu wishlist de Steam…');
@@ -2038,7 +2096,7 @@ async function importWishlist() {
     const have = new Set(wish.map(w => w.id));
     const fresh = ids.filter(id => !have.has(id));
     if (!fresh.length) return status('Tu wishlist ya está toda en la lista de vigilancia.');
-    const target = watchTarget(), region = cc, additions = [];
+    const additions = [];
     let k = 0;
     await pool(fresh, 4, async id => {
       let name = '';
@@ -2048,8 +2106,10 @@ async function importWishlist() {
     });
     if ((fromSession && (await authInfo())?.steamid !== sid) || configured !== $('sid').value.trim())
       throw new Error('Cambió la cuenta o la sesión. Vuelve a importar.');
+    if (cc !== region) throw new Error('Cambió el país. Comprueba el límite y vuelve a importar.');
     await addWatched(additions); await refreshWish();
-    status(`Importados ${fresh.length} juegos con límite de ${eur(target)}. Ajusta el límite de cada uno en la lista.`);
+    const limit = new Intl.NumberFormat('es-ES', { style: 'currency', currency: REGIONS[region][1] }).format(target);
+    status(`Importados ${fresh.length} juegos con límite de ${limit}. Ajusta el límite de cada uno en la lista.`);
   } catch (e) { logErr(e); status(e.message); }
   finally { setBusy(false); }
 }
@@ -2114,7 +2174,7 @@ function readBackup(data) {
       if (!Array.isArray(value)) invalid();
       out.wish = value.map(w => {
         if (!record(w) || typeof w.id !== 'string' || !/^\d+$/.test(w.id) || seen.has(w.id) ||
-            typeof w.name !== 'string' || !Number.isFinite(w.target) || w.target <= 0 ||
+            typeof w.name !== 'string' || !Number.isFinite(w.target) || readBudget(w.target).error ||
             ('cc' in w && (typeof w.cc !== 'string' || !Object.hasOwn(REGIONS, w.cc)))) invalid();
         seen.add(w.id);
         return { ...pick(w, ['name', 'id', 'target', 'cc']),
@@ -2270,7 +2330,9 @@ function readBackup(data) {
     try {
       const r = await chrome.runtime.sendMessage({ type: 'alert-now' });
       const missing = r.unscored ? ` Sin afinidad calculable para ${r.unscored} juegos.` : '';
-      status(r.error || (r.count ? `Aviso enviado: ${r.count} ofertas nuevas (${r.matches} encajan con tu umbral).` : `Sin ofertas nuevas que alcancen tu umbral (${r.matches} coincidencias).`) + missing);
+      const result = r.count ? `Aviso enviado: ${r.count} ofertas nuevas (${r.matches} encajan con tu umbral).` :
+        r.partial ? 'Comprobación incompleta.' : `Sin ofertas nuevas que alcancen tu umbral (${r.matches} coincidencias).`;
+      status(r.error || [result, r.warning, missing].filter(Boolean).join(' '));
     } catch (e) { status('No se pudo comprobar ahora. Inténtalo de nuevo.'); }
   };
   $('ssave').onclick = async () => {
@@ -2400,15 +2462,23 @@ function readBackup(data) {
     });
     const b = e.target.closest('.wbtn');
     if (!b || !b.dataset.id) return;
-    return addWatched([{ cc, id: b.dataset.id, name: b.dataset.name, img: b.dataset.img, target: watchTarget() }]).then(refreshWish);
+    const target = watchTarget();
+    if (target === null) return;
+    return addWatched([{ cc, id: b.dataset.id, name: b.dataset.name, img: b.dataset.img, target }]).then(refreshWish);
   };
   $('wish').onchange = e => {
     const el = e.target;
     if (!el.classList.contains('wt-in')) return;
-    const w = wish.find(x => x.id === el.dataset.id), v = num(el.value);
-    if (w && Number.isFinite(v) && v > 0) return saveWish(list =>
-      list.map(item => item.id === w.id && item.cc === w.cc ? { ...item, target: v } : item)).then(refreshWish);
-    else renderWish();
+    const w = wish.find(x => x.id === el.dataset.id);
+    const { limit, error } = readBudget(el.value);
+    if (!w) return renderWish();
+    if (error) {
+      el.value = String(w.target).replace('.', ',');
+      $('wishStatus').textContent = 'Se conserva el límite anterior. ' + error;
+      return;
+    }
+    return saveWish(list =>
+      list.map(item => item.id === w.id && item.cc === w.cc ? { ...item, target: limit } : item)).then(refreshWish);
   };
   $('wish').onclick = e => {
     const id = e.target.classList.contains('del') && e.target.dataset.id;

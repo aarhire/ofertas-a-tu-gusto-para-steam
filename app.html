@@ -374,12 +374,13 @@ details>summary{padding:5px 0}
 </details></div>
 <div class="panel" id="wishpanel" tabindex="-1">
   <details open><summary>Lista de vigilancia de precios</summary>
-  <p class="hint">Busca un juego con la lupa y pulsa «★ Vigilar». Te aviso con una notificación cuando baje del precio que indiques (se comprueba cada 3 horas y al abrir esta página). Permite las notificaciones de Chrome en tu sistema.</p>
+  <p class="hint">El precio máximo se usa como límite al vigilar juegos o importar deseados. Te aviso si el precio iguala o baja de ese límite. Se comprueba cada 3 horas y al abrir esta página. Permite las notificaciones del navegador en tu sistema.</p>
   <div class="row" style="margin-bottom:8px"><button id="imp" class="sec">Importar mi wishlist de Steam</button></div>
   <p class="hint">Cada aviso conserva el país y la moneda originales. Para cambiar el país, quita el juego y vuelve a añadirlo.</p>
+  <p class="hint" id="wishStatus" role="status"></p>
   <div id="wish"></div></details>
 </div>
 <p class="hint" style="margin-top:24px;text-align:center">Versión <span id="ver"></span> ·
   <button id="report" class="sec" style="padding:3px 10px;font-size:12.5px">Copiar informe</button>
   <button id="helpbtn" class="sec" style="padding:3px 10px;font-size:12.5px">Ver guía</button></p>
-</main><script src="gustos.js"></script><script src="ofertas.js"></script><script src="optimizador.js"></script><script src="filtros.js"></script><script src="app.js"></script></body></html>
+</main><script src="gustos.js"></script><script src="ofertas.js"></script><script src="red.js"></script><script src="optimizador.js"></script><script src="filtros.js"></script><script src="app.js"></script></body></html>
