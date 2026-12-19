@@ -2055,28 +2055,44 @@ async function importWishlist() {
   finally { setBusy(false); }
 }
 
-// Añade o quita un juego de tu lista de deseados de Steam (usa tu sesión abierta en el navegador)
+// La cookie detecta discontinuidades, pero solo authInfo acredita la cuenta.
+const pendingWishlist = new Set();
 async function toggleSteamWish(id, btn) {
   const g = done.find(x => x.id === id);
-  if (!g) return;
+  if (!g || pendingWishlist.has(id)) return;
   const origin = ctx;
   const sid = origin?.accountId;
-  const current = () => ctx === origin && done.includes(g) && /^\d{17}$/.test(sid) && $('sid').value.trim() === sid;
+  const add = !g.wished;
+  const url = `https://store.steampowered.com/api/${add ? 'addtowishlist' : 'removefromwishlist'}`;
+  const readCookie = () => chrome.cookies.get({ url, name: 'sessionid' });
+  const changes = chrome.cookies?.onChanged;
+  let changed = false, sent = false, confirmed = false;
+  const observe = ({ cookie }) => {
+    if (cookie.name === 'sessionid' && ['steampowered.com', 'store.steampowered.com'].includes(cookie.domain.replace(/^\./, '')))
+      changed = true;
+  };
+  const current = () => !changed && ctx === origin && origin?.accountId === sid && done.includes(g) &&
+    /^\d{17}$/.test(sid) && $('sid').value.trim() === sid;
   const blocked = 'No se pudo verificar la sesión de esta cuenta. Revisa el SteamID, inicia sesión y vuelve a buscar.';
   const uncertain = 'No se pudo confirmar el cambio. Comprueba tu wishlist en Steam y vuelve a buscar.';
+  pendingWishlist.add(id);
   btn.disabled = true;
   try {
     if (!current()) return status(blocked);
-    const ck = await chrome.cookies.get({ url: 'https://store.steampowered.com', name: 'sessionid' });
-    if (!ck?.value || (await authInfo())?.steamid !== sid || !current()) return status(blocked);
-    const add = !g.wished;
-    const r = await fetch(`https://store.steampowered.com/api/${add ? 'addtowishlist' : 'removefromwishlist'}`, {
+    changes?.addListener(observe);
+    const ck = await readCookie();
+    const verify = async () => (await authInfo())?.steamid === sid &&
+      (await readCookie())?.value === ck.value && current();
+    if (!ck?.value || !await verify()) return status(blocked);
+    sent = true;
+    const r = await fetch(url, {
       method: 'POST', credentials: 'include', redirect: 'error',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ sessionid: ck.value, appid: id })
     });
     const j = await r.json().catch(() => null);
-    if (!r.ok || !j?.success || (await authInfo())?.steamid !== sid || !current()) return status(uncertain);
+    if (!r.ok || (j?.success !== true && j?.success !== 1) || !await verify()) return status(uncertain);
+    confirmed = true;
     g.wished = add;
     if (ctx) {
       if (add) ctx.wishIds.add(id); else ctx.wishIds.delete(id);
@@ -2092,8 +2108,15 @@ async function toggleSteamWish(id, btn) {
     }
     status(add ? `«${g.name}» añadido a tu wishlist de Steam.` : `«${g.name}» quitado de tu wishlist de Steam.`);
     view();
-  } catch { status(uncertain); }
-  finally { btn.disabled = false; }
+  } catch {
+    status(confirmed ? 'Steam confirmó el cambio. Vuelve a buscar para actualizar el perfil local.' :
+      sent ? uncertain : blocked);
+  } finally {
+    if (sent && !confirmed) origin.accountId = null;
+    changes?.removeListener(observe);
+    pendingWishlist.delete(id);
+    btn.disabled = false;
+  }
 }
 
 function renderSaved() {
