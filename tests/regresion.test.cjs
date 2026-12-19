@@ -10,7 +10,7 @@ function app() {
     async set(data, cb) { Object.assign(state, structuredClone(data)); cb?.(); }
   };
   const ctx = vm.createContext({
-    TextEncoder, chrome: { storage: { local } },
+    TextEncoder, Ofertas: require('../ofertas.js'), chrome: { storage: { local } },
     window: { fetch() {}, addEventListener() {} },
     document: { addEventListener() {}, getElementById() { return { style: {} }; } }
   });
@@ -42,7 +42,7 @@ test('presupuestos decimales, reutilización, región y packs', async () => {
   let calls = 0;
   ctx.fetchSearch = async () => {
     calls++;
-    return { html: [{ id: '1', price: 9.5 }], total: 1 };
+    return { html: [{ id: '1', currency: 'EUR', price: 9.5 }], total: 1 };
   };
   const search = async max => (await ctx.loadDeals(Math.ceil(max), false)).filter(c => c.price <= max);
   assert.equal((await search(9.1)).length, 0);
@@ -64,7 +64,7 @@ test('una página fallida se vuelve a descargar y los packs completos se conserv
   ctx.fetchSearch = async url => {
     if (url.includes('996')) { packs++; return { html: [], total: 0 }; }
     if (url.includes('start=1')) throw Error('error simulado');
-    return { html: [{ id: '1', price: 1 }], total: 2 };
+    return { html: [{ id: '1', currency: 'EUR', price: 1 }], total: 2 };
   };
   await ctx.loadDeals(10, true);
   assert.equal(state.dc.length, 1);
@@ -115,7 +115,7 @@ test('vigilancia por país, moneda incorrecta, rebajas y repetición', async () 
   let url;
   const ctx = vm.createContext({ chrome, fetch: async u => {
     url = u;
-    return { json: async () => ({ 1: { data: { price_overview: price } } }) };
+    return { json: async () => ({ 1: { success: true, data: { price_overview: price } } }) };
   } });
   ctx.importScripts = name => vm.runInContext(read(name), ctx);
   vm.runInContext(read('background.js'), ctx);
