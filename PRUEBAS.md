@@ -51,8 +51,8 @@ Datos a anotar al empezar: navegador y versión · sistema operativo · país el
 - [ ] Buscar una saga (por ejemplo «Resident Evil») muestra también packs.
 
 ## 6. Wishlist y vigilancia
-- [ ] **♡ A mi wishlist de Steam** añade el juego (compruébalo en tu wishlist en la web de Steam).
-- [ ] **♥ Quitar de mi wishlist** lo quita.
+- [ ] **Gestionar wishlist en Steam** abre la ficha oficial sin modificar los deseados.
+- [ ] **En tu wishlist · Ver en Steam** conserva la identificación y remite a la ficha.
 - [ ] **Importar mi wishlist de Steam** trae los juegos a la lista de vigilancia.
 - [ ] **★ Vigilar** añade un juego; puedes cambiar su precio límite y quitarlo.
 - [ ] Pon un límite muy alto en un juego y recarga: debe salir una **notificación** de oferta.

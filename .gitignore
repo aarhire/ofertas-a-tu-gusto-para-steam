@@ -9,6 +9,7 @@ credentials*.json
 secrets*.json
 *backup*.json
 *copia*.json
+steam-ofertas-ajustes*.json
 *.zip
 *.bak
 *.tmp

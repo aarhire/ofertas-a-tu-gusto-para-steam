@@ -1,0 +1,81 @@
+# Validación manual del hito 7.5
+
+## Cierre de 7.5
+
+En Windows con Node 26 y Git en PATH ejecuta `node scripts/validar-navegadores.cjs` desde la raíz. Usa perfiles temporales aislados y el ZIP histórico local si existe. En 99f8829 se comprobaron Chrome y Edge 159, las cuatro migraciones (36 y 42 campos), los dos estados del enlace, su URL oficial, la apertura solicitada en pestaña nueva y la ausencia de POST y de permiso cookies. El clic se interceptó antes de navegar. La suite local pasó 144/144 tras adaptar los casos del flujo retirado.
+
+El propietario comunicó resultados satisfactorios para reconocimiento de cuenta, sesión cerrada y persistencia de ajustes con importación y exportación. No se atribuyen a navegadores específicos. No se modificaron cuentas de Steam en estas pruebas de desarrollo.
+
+La decisión final elimina el POST y el permiso cookies. Comprueba en una tarjeta individual que el enlace abre la ficha HTTPS de Steam en otra pestaña, sin enviar un cambio ni modificar el estado local. Para comprobar un cambio previo realizado en Steam, repite la búsqueda y contrasta el indicador de deseado. La prueba de hito-7.0 simula esa nueva lectura. Las pruebas de identidad sustituyen los casos del POST retirado por controles de lectura aislada, salida segura y ausencia de escrituras. La evidencia anterior sobre cookies y las propuestas de modificación directa de cuenta son históricas.
+
+## Validación del 19 de diciembre de 2026
+
+Se probó el código de 49e4426 con perfiles temporales en Windows. Las pruebas sin interfaz se ejecutaron por el protocolo de depuración de Chromium (CDP) mediante una tubería local. Los perfiles personales quedaron fuera de las pruebas. Se bloquearon las conexiones en los escenarios simulados. Las entradas de red por recursos bloqueados eran esperadas.
+
+| Comprobación | Chrome 159.0.8154.59 | Edge 159.0.4402.55 |
+|---|---|---|
+| Carga y servicio de fondo | Extensions.loadUnpacked, servicio activo y alarmas wish y daily presentes | Carga de carpeta al arrancar y funciones del servicio disponibles |
+| Interfaz y consola | Capturas de inicio y cesta a 1280 × 850 sin solapes apreciables. Sin excepciones de JavaScript observadas | Capturas a 1024, 1050 y 320 píxeles sin desbordamiento horizontal. Sin excepciones de JavaScript observadas |
+| Dos pestañas | Claves ficticias sincronizadas y borradas, borrador preservado, dos votos y dos vigilados | Mismos resultados |
+| Catálogo simulado | Afinidades 100, 80 y 80. Cesta de 11 + 8,90 € sin saldo | Afinidades 100, 70 y 70. Cesta de 11 + 9 €. Los seis objetivos respetaron los 20 € |
+| Copias | Descarga JSON real sin campos de claves. Archivo inválido rechazado y máximo restaurado a 19,90 | Descarga JSON real sin campos de claves. Archivo inválido rechazado y máximo restaurado a 20 |
+| Reinicio completo | Tras volver a cargar la carpeta por CDP con el mismo ID se conservaron el máximo, perfil, 50 por página, bienvenida, votos, vigilancia y claves vacías | Tras repetir el arranque con la carpeta de extensión se conservaron el máximo, perfil, 50 por página, cuadrícula, votos, vigilancia y claves vacías |
+| Cookie ficticia y POST simulado | Cambio previo bloqueado, cambio transitorio durante el envío marcado incierto y reintento bloqueado | Mismos resultados |
+
+El intento inicial en Chrome utilizaba una opción [retirada de Chrome oficial desde la versión 137](https://groups.google.com/a/chromium.org/g/chromium-extensions/c/1-g8EFx2BBY). La carga temporal por CDP resolvió el problema. No se demostró activación automática tras instalación manual. En ambos navegadores se pulsó Importar ajustes, se interceptó el selector con Page.fileChooserOpened y se entregaron archivos mediante DOM.setFileInputFiles. No se operó el diálogo nativo de Windows.
+
+### Migraciones con reinicio
+
+Se cargaron los archivos originales en una carpeta temporal por caso. Se escribieron datos sintéticos en chrome.storage.local del origen, se cerró el proceso y se instalaron los archivos de la candidata en esa misma ruta. Se reabrió el mismo perfil y se comparó el ID de extensión, el contenido de app.js, el almacenamiento completo, los campos visibles y la copia saneada. Los cuatro casos conservaron el ID dentro de su par y no hubo diferencias de almacenamiento.
+
+| Origen | Chrome | Edge | Campos exportables sin claves |
+|---|---|---|---|
+| ZIP histórico 6.9 | 36/36 entradas idénticas | 36/36 entradas idénticas | 18 |
+| v7.4-baseline | 42/42 entradas idénticas | 42/42 entradas idénticas | 22 |
+
+La prueba incluyó importes, filtros, país, preferencias, avisos, vigilancia, ocultos, búsquedas, caché y marcadores ficticios de credenciales. Para 7.4 se incluyeron perfiles y votos. Las tres compilaciones declaran 6.9. Se distinguieron por los archivos de origen. Este ensayo comprueba la actualización de una carpeta descomprimida, sin una publicación en tienda.
+
+### Steam anónimo en Edge
+
+Se limitaron las solicitudes a GET sin cookies ni credenciales. La ruta de configuración de sesión respondió con una redirección que no se siguió. No se obtuvo identidad. La tienda devolvió biblioteca y deseados vacíos. Las búsquedas de España y EE. UU. devolvieron 25 filas utilizables cada una. En la última muestra el objetivo cantidad seleccionó seis por 19,89 EUR y tres por 14,92 USD. Son observaciones puntuales, sin garantía de vigencia ni de cobertura de todo el catálogo. También respondieron el diccionario de 429 etiquetas, el lote de tres juegos, una ficha rápida, el detalle de precio y la información del servidor.
+
+### P0-01 y límite de la garantía
+
+La [referencia pública de Valve](https://partner.steamgames.com/doc/webapi) no acredita una escritura de deseados condicionada al SteamID esperado para las rutas internas usadas. El cuerpo contiene appid y sessionid. El navegador adjunta [las credenciales de la solicitud](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials) y controla [la cabecera Cookie](https://developer.mozilla.org/en-US/docs/Glossary/Forbidden_request_header). No hay evidencia de que sessionid por sí solo identifique la cuenta ni de que el servidor rechace un cambio de titular en esa ventana.
+
+| Alternativa | Ventaja | Límite |
+|---|---|---|
+| Verificar identidad y cookie antes y después, observar [cookies.onChanged](https://developer.chrome.com/docs/extensions/reference/api/cookies#event-onChanged) durante la operación | Se conserva el flujo actual y se detectan cambios transitorios notificados | Una notificación puede llegar tarde o cambiar la cuenta sin cambiar esa cookie. La comprobación y el envío no son atómicos |
+| Abrir la ficha para que el usuario actúe en Steam | Evita que la extensión envíe el POST | Exige otro paso y cambiaría la función actual. Requiere decisión del propietario |
+| Utilizar una API con cuenta vinculada por el servidor | Permitiría exigir correspondencia en el destino | No se encontró un contrato público aplicable. No se implementó |
+
+Decisión del propietario al cerrar el hito: usar la ficha de Steam. Queda retirada la escritura directa.
+
+## Evidencia inicial del 18 de diciembre, anterior a la estabilización
+
+El 18 de diciembre de 2026 se ejecutó Edge 159.0.4402.55 sin interfaz, con un perfil temporal vacío, región inicial ES y sin sesión de Steam. Se cargó la extensión 6.9 desde la carpeta de desarrollo. Se abrieron dos pestañas, se introdujo una clave ficticia, se borró y se modificó el máximo en la segunda. Ambas y una tercera recién abierta mostraron 19,90 y la clave vacía. Se verificó el almacenamiento local. Un borrador sobrevivió al guardado de otro perfil. El manejador de importación rechazó un archivo ficticio con vigilancia inválida sin cambiar el importe. Un segundo archivo cambió el máximo a 12 y su clave se ignoró.
+
+Chrome 159.0.8154.59 arrancó, pero el método automatizado no detectó el servicio de fondo de la extensión. Queda pendiente cargarla manualmente. Las comprobaciones anteriores no cubren el selector de archivos, la experiencia visual, un reinicio completo, los servicios externos ni las cuentas reales.
+
+## Guía opcional de repetición manual
+
+Los estados de esta tabla corresponden solo al recorrido manual. Para repetirlo en Chrome y Edge de escritorio usa perfiles de navegador desechables y datos ficticios. Guarda las copias fuera del repositorio. Registra fecha, versión del navegador, commit, región y resultado observado, sin identificadores, cookies ni claves.
+
+No realices escrituras en Steam. Los casos de cambio de wishlist deben probarse con los dobles automatizados. Una prueba real de escritura requiere autorización independiente incluso con una cuenta de prueba.
+
+### Casos de referencia
+
+| Objetivo | Preparación | Pasos | Resultado esperado y señal de fallo | Chrome | Edge |
+|---|---|---|---|---|---|
+| Arranque | Perfil nuevo | Abre chrome://extensions o edge://extensions, activa modo desarrollador, carga la carpeta descomprimida, pulsa el icono y revisa Errores. | Se abre la página sin excepciones. Falla si queda en blanco o hay errores. | Pendiente | Pendiente |
+| Conservar ajustes | Perfil de prueba con la referencia 7.4 en otra carpeta | Carga la referencia, guarda una búsqueda, configura 19,90 y exporta ajustes. Actualiza los archivos de esa misma instalación de prueba a la candidata, recarga la extensión y vuelve a abrirla. | Mismo ID de extensión, búsqueda e importe. Si cambia el ID, la prueba no es válida. Si faltan datos, falla. | Pendiente | Pendiente |
+| Borrado de claves | Sin sesión, dos campos con marcadores ficticios, sin buscar | Abre una segunda pestaña mediante el icono. Borra ambos marcadores en la primera. Cambia el máximo a 20 en la segunda. Cierra ambas y vuelve a abrir. | Ambos campos vacíos y máximo 20. Si reaparece algún marcador, falla. | Pendiente | Pendiente |
+| Preferencias concurrentes | Dos pestañas | Cambia el tamaño de página en una y el máximo en otra. Comprueba ambas, espera diez segundos y recarga. | Persisten ambos cambios. Oscilaciones o pérdidas indican fallo. | Pendiente | Pendiente |
+| Vigilancia y votos | Dos pestañas con resultados de la misma región | Pulsa Vigilar en dos juegos distintos, uno por pestaña. Vota en juegos distintos. Reabre y repite la búsqueda. | Aparecen ambos vigilados una sola vez y se conservan ambos votos. Falla ante pérdidas o duplicados. | Pendiente | Pendiente |
+| Exportación | Perfil desechable con marcadores ficticios y búsqueda guardada | Sin iniciar consultas con los marcadores, abre Avisos y copia de seguridad, pulsa Exportar ajustes e inspecciona el JSON localmente. | Incluye la búsqueda y excluye ambos marcadores. Cualquier credencial es fallo. | Pendiente | Pendiente |
+| Recuperación | Copia válida anterior | Cambia el máximo, pulsa Importar ajustes, elige la copia y vuelve a abrir la extensión. | Se recuperan los campos de la copia sin reintroducir claves. Un campo perdido o clave restaurada es fallo. | Pendiente | Pendiente |
+| Rechazo íntegro | Máximo 20 y región ES | Crea dos archivos locales, uno con solo una llave de apertura y otro con `{"cc":"US","wish":false}`. Importa cada uno por separado y recarga tras cada intento. | Mensaje de error sin contenido privado. Falla si cambia la región, el máximo o la vigilancia. | Pendiente | Pendiente |
+| Sesión cerrada | Navegador sin sesión Steam | Abre la extensión sin credenciales, busca ofertas y revisa el aviso de cuenta. No pulses acciones de wishlist. | El estado no da por verificada una biblioteca ausente. Falla si presenta una identidad confirmada. | Pendiente | Pendiente |
+| Presupuesto | País ES, sin marcadores | Busca con 20 €, abre el combinador y elige cantidad. Suma precios, compara saldo y cambia el límite a 15 €. | Sin duplicados ni exceso. Si no hay candidatos, repetir con datos disponibles. | Pendiente | Pendiente |
+
+Para errores de cuota, fallos de lectura y cambios de sesión usa las pruebas simuladas. No llenes el almacenamiento de un perfil personal ni intentes provocar una escritura real. Para una migración desde la versión histórica 6.9 registra por separado el origen exacto y verifica que se mantenga el ID. Consulta también PRUEBAS.md.

@@ -95,6 +95,10 @@ test('las claves se excluyen al exportar e importar, y se ocultan en errores', (
   assert.throws(() => ctx.readBackup({ wish: [{}] }));
   assert.throws(() => ctx.readBackup({ cc: 'constructor' }));
   assert.doesNotMatch(ctx.redact('?access_token=privado&key=privado'), /privado/);
+  const account = '1'.repeat(17);
+  const report = ctx.redact(['Cookie: sessionid=privado; otro=privado', 'Authorization: Bearer privado',
+    '{"webapi_token":"privado con espacios","itad":"privado"}', 'Steam ' + account].join('\n'));
+  assert.doesNotMatch(report, /privado|\d{17}/);
 });
 
 test('vigilancia por país, moneda incorrecta, rebajas y repetición', async () => {

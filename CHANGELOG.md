@@ -1,0 +1,29 @@
+# Registro de cambios
+
+Estos hitos internos describen el código disponible. No acreditan publicaciones en tiendas.
+
+## 7.5 · Seguridad e integridad
+
+- Cierre. El propietario confirmó las tres pruebas manuales y eligió gestionar los deseados en la ficha oficial. Eliminados el POST directo, la observación de cookies y el permiso cookies. Se mantiene la lectura, incluida la actualización al repetir la búsqueda.
+
+### Validación anterior a la retirada del POST
+
+- P0-01. Separación de cuenta manual y sesión, lectura verificada de deseados y comprobación antes y después de escribir. Una sesión incierta bloquea la escritura. Un cambio durante el envío exige comprobar Steam.
+- P1-01. Escrituras por campo, Web Locks para listas compartidas, sincronización entre pestañas y protección de borradores. La detección automática de cuenta deja de guardar el SteamID junto con todos los campos.
+- P1-05. Errores de lectura y escritura visibles, confirmación tras el guardado, filtros y alertas validados. Copias saneadas mediante campos permitidos y restauración en una sola escritura. Se conservan formatos anteriores compatibles y se descartan campos de credenciales. Diagnósticos con ocultación adicional.
+- Estabilización del 19 de diciembre de 2026. Se observa la cookie de sesión durante la operación, se impiden envíos simultáneos de la misma ficha en una pestaña y se exige éxito explícito. Ante incertidumbre se requiere una nueva búsqueda. Se comprobaron las cuatro migraciones desde 6.9 y 7.4 en Chrome y Edge.
+- 144 pruebas locales superadas. Se mantienen los 109 casos anteriores, con dobles de identidad actualizados y más comprobaciones de privacidad. Se añaden 22 de identidad, 6 de sincronización, 6 de integridad y una serie matemática. Sin cambios de manifiesto, permisos o motores.
+
+- Referencia de recuperación del hito anterior en `v7.4-baseline`. Se excluyen del repositorio copias privadas, automatizaciones locales y paquetes ZIP.
+- Nueva serie matemática determinista de 500 catálogos de nueve juegos, con enumeración exhaustiva para seis objetivos. Sustituye la comprobación puntual de auditoría cuya semilla y programa originales no estaban disponibles. El optimizador se conserva.
+
+## Antecedentes
+
+| Hito | Evidencia funcional |
+|---|---|
+| 7.4 | Filtros de características, datos desconocidos y juegos en común. |
+| 7.3 | Combinación de ofertas con seis estrategias, saldo y límites de cálculo. |
+| 7.2 | Calidad del precio, históricos regionales y recomendación conjunta. |
+| 7.1 | Vistas, perfiles, navegación con teclado, progreso y cancelación. |
+| 7.0 | Afinidad explicable, actividad, deseados y votos reversibles. |
+| 6.9 | Versión del manifiesto. Caché regional, importes decimales, avisos y copias sin claves de primer nivel. |

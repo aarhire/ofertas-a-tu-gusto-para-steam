@@ -41,9 +41,27 @@ let fullTags = false;   // true cuando cada juego trae todas sus etiquetas
 let allTagNames = [], queriedTags = new Set(), runM = 0;   // etiquetas de Steam, las ya cruzadas y el precio de la última búsqueda
 let blocked = 0;   // peticiones seguidas rechazadas por Steam (403/429)
 let cache = {}, meta = {}, done = [], sel = [], page = 1, ctx = null, wish = [], wishPrices = {}, excl = [], hidden = new Set(), mode = 'deals', lows = {};
+// lastError solo está disponible dentro del callback. No propagar su contenido.
+class StorageError extends Error {}
+async function localOperation(method, data) {
+  try {
+    return await new Promise((resolve, reject) => {
+      chrome.storage.local[method](data, value => {
+        if (chrome.runtime?.lastError || (method === 'get' &&
+            (!value || typeof value !== 'object' || Array.isArray(value)))) reject();
+        else resolve(value);
+      });
+    });
+  } catch {
+    const message = method === 'get' ? 'No se pudo leer el almacenamiento local. Vuelve a abrir la extensión.' :
+      'No se pudo guardar en el navegador. Comprueba el espacio disponible e inténtalo de nuevo.';
+    status(message);
+    throw new StorageError(message);
+  }
+}
 const store = {
-  get: k => new Promise(r => chrome.storage.local.get(k, v => r(v))),
-  set: o => new Promise(r => chrome.storage.local.set(o, r))
+  get: keys => localOperation('get', keys),
+  set: data => localOperation('set', data)
 };
 async function logErr(e, where = '') {   // guarda los últimos errores para el informe (nunca claves)
   try {
@@ -53,7 +71,10 @@ async function logErr(e, where = '') {   // guarda los últimos errores para el 
   } catch (x) {}
 }
 window.addEventListener('error', ev => logErr(ev.error || ev.message, 'error'));
-window.addEventListener('unhandledrejection', ev => logErr(ev.reason, 'promesa'));
+window.addEventListener('unhandledrejection', ev => {
+  if (ev.reason instanceof StorageError) ev.preventDefault();
+  else logErr(ev.reason, 'promesa');
+});
 const status = t => $('status').textContent = t;
 let barNow = 0, DP = { done: 0, planned: 0 }, TP = { done: 0, planned: 0 };
 const setBar = p => {
@@ -120,6 +141,7 @@ function endSearch(job) {
     $('featuresPanel').open = previous.panel;
   }
   searchJob = null;
+  job.applyChanges?.();
   job.controller?.abort();
   job.queue?.waiters.splice(0).forEach(wake => wake());
   loader(false);
@@ -159,8 +181,14 @@ async function commitSearch(job, data) {
   if (document.activeElement === $('cancel')) $('results').focus();
   $('cancel').disabled = true;
   const { tags, ...report } = data;
-  if (job.previousFilters) Object.assign(report, readDealInputs(), { excl, features: readFeatures(), packs: $('packs').checked });
-  if (Object.keys(report).length) await withProfileLock(() => chrome.storage.local.set(report));
+  const writeReport = () => withProfileLock(() => chrome.storage.local.set(report));
+  if (job.previousFilters) {
+    await withSettingsLock(() => {
+      const filters = { ...readDealInputs(), excl, features: readFeatures(), packs: $('packs').checked };
+      for (const k of Object.keys(filters)) if (!job.pendingSettings?.[k]) report[k] = filters[k];
+      return writeReport();
+    });
+  } else if (Object.keys(report).length) await writeReport();
   job.committed = true;
   try { await chrome.storage.local.set({ ...job.staged, tags }); }
   catch (error) { await logErr(error, 'caché de la búsqueda'); }
@@ -231,7 +259,7 @@ async function metaOf(id, job) {
 }
 
 /* ---------- Steam ---------- */
-const credQ = c => c.key ? `key=${c.key}` : `access_token=${c.token}`;
+const credQ = c => c.key ? `key=${encodeURIComponent(c.key)}` : `access_token=${encodeURIComponent(c.token)}`;
 async function owned(sid, cred, job) {
   const r = await fetch(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?${credQ(cred)}&steamid=${sid}&include_appinfo=1&format=json`, request(job));
   if (!r.ok) throw new Error('No se pudo leer tu biblioteca. Revisa la API key y el SteamID64, o vuelve a iniciar sesión en Steam.');
@@ -252,17 +280,32 @@ async function familyOwned(ids, cred, job) {
 // Con la sesión de Steam abierta en el navegador no hace falta API key: Steam da un token temporal
 async function authInfo(job) {
   try {
-    const j = await getJson('https://store.steampowered.com/pointssummary/ajaxgetasyncconfig', request(job));
-    const d = j.data || {};
-    if (d.webapi_token && d.steamid) return { token: d.webapi_token, steamid: String(d.steamid) };
+    const r = await fetch('https://store.steampowered.com/pointssummary/ajaxgetasyncconfig',
+      { ...request(job), cache: 'no-store', credentials: 'include', redirect: 'error' });
+    if (!r.ok) return null;
+    const d = (await r.json()).data || {};
+    // Un SteamID64 convertido a Number puede haber perdido precisión.
+    if (typeof d.steamid === 'string' && /^\d{17}$/.test(d.steamid) &&
+        typeof d.webapi_token === 'string' && d.webapi_token.trim())
+      return { token: d.webapi_token, steamid: d.steamid };
   } catch (e) {}
   return null;
 }
 async function userdata(job) {   // juegos que tienes y lista de deseados, con tu sesión
   try {
-    const j = await getJson('https://store.steampowered.com/dynamicstore/userdata/', request(job));
-    return { owned: (j.rgOwnedApps || []).map(String), wish: (j.rgWishlist || []).map(String) };
-  } catch (e) { return { owned: [], wish: [] }; }
+    const r = await fetch('https://store.steampowered.com/dynamicstore/userdata/',
+      { ...request(job), credentials: 'include', redirect: 'error', cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!Array.isArray(j?.rgOwnedApps) || !Array.isArray(j.rgWishlist)) return null;
+    return { owned: j.rgOwnedApps.map(String), wish: j.rgWishlist.map(String) };
+  } catch { return null; }
+}
+// userdata depende de la cookie y puede cambiar de cuenta mientras llega la respuesta.
+async function sessionData(sid, session, job) {
+  if (!session || session.steamid !== sid) return null;
+  const data = await userdata(job);
+  return (await authInfo(job))?.steamid === sid ? data : null;
 }
 async function familyShared(sid, cred, job, owners) {   // biblioteca familiar detectada sola
   if (!cred.token) return [];
@@ -559,13 +602,31 @@ function setFeatures(data = {}) {
   $('featureCount').textContent = count ? '(' + count + ')' : '';
   if (count) $('featuresPanel').open = true;
 }
+// Las pestañas comparten la misma zona local. Leer dentro del bloqueo y
+// aplicar la operación al último valor evita sustituir una lista por una copia antigua.
+const withSettingsLock = write => globalThis.navigator?.locks
+  ? navigator.locks.request('steam-ofertas-settings', write) : write();
+const saveSettings = data => withSettingsLock(() => store.set(data));
+function updateSetting(key, fallback, update) {
+  return withSettingsLock(async () => {
+    const current = (await store.get(key))[key] ?? fallback;
+    const next = update(current);
+    await store.set({ [key]: next });
+    return next;
+  });
+}
 function setupFeatures(data) {
-  function change() {
+  function change(key) {
     const features = readFeatures();
     setFeatures(features);
     page = 1;
     if (done.length) view();
-    return store.set({ features });
+    if (!key) return saveSettings({ features });
+    return updateSetting('features', {}, current => {
+      if (key in features) current[key] = features[key];
+      else delete current[key];
+      return current;
+    });
   }
   for (const [k, choices] of Object.entries(featureChoices)) {
     const entries = Object.entries(choices);
@@ -573,9 +634,9 @@ function setupFeatures(data) {
     if (k === 'duration') entries.sort((a, b) => (a[0] > 0) - (b[0] > 0) || Math.abs(a[0]) - Math.abs(b[0]));
     $(k).innerHTML = '<option value="">Sin filtro</option>' +
       entries.map(([value, name]) => '<option value="' + value + '">' + esc(name) + '</option>').join('');
-    $(k).onchange = change;
+    $(k).onchange = () => change(k);
   }
-  $('allowUnknown').onchange = change;
+  $('allowUnknown').onchange = () => change('allowUnknown');
   $('clearFeatures').onclick = () => { setFeatures(); return change(); };
   $('editFeatures').onclick = () => { $('featuresPanel').open = true; };
   setFeatures(validFeatures(data) ? data : {});
@@ -715,6 +776,12 @@ function renderProfile() {
   $('profile').value = String(profiles.active);
   editProfile();
 }
+function hasProfileDraft() {
+  const active = selectedProfile();
+  return creatingProfile || $('profileName').value !== active.name ||
+    sourceFields.some(k => $(k).value !== String(active[k])) ||
+    JSON.stringify([...profileDraft]) !== JSON.stringify(active.factors);
+}
 async function changeProfile(next) {
   if (searchJob || $('profile').disabled) return;
   const message = $('profileStatus');
@@ -729,9 +796,11 @@ async function changeProfile(next) {
   try {
     const learned = ctx?.sample && Gustos.learn(ctx.sample, cache, valid.items[valid.active]);
     const data = { profiles: valid };
+    // onChanged puede actualizar profiles mientras esperamos el bloqueo.
+    const expectedItems = JSON.stringify(profiles.items);
     const written = await withProfileLock(async () => {
       const current = await store.get(['profiles', 'profileAt']);
-      if (current.profiles && JSON.stringify(parseProfiles(current.profiles).items) !== JSON.stringify(profiles.items)) {
+      if (current.profiles && JSON.stringify(parseProfiles(current.profiles).items) !== expectedItems) {
         $('profile').value = String(profiles.active);
         message.textContent = 'Los perfiles han cambiado en otra pestaña. Recarga la página para verlos antes de guardar.';
         return false;
@@ -863,8 +932,7 @@ function render(items, preview = false) {
     const w = preview || common || g.bundle ? '' : watching.has(g.id)
       ? '<button class="wbtn" disabled>✓ Vigilando</button>'
       : `<button class="wbtn" data-focus="watch-${esc(g.id)}" aria-label="Vigilar ${esc(g.name)}" title="Avisarme cuando baje de precio" data-id="${esc(g.id)}" data-name="${esc(g.name)}" data-img="${esc(safeImg(g.img))}">★ Vigilar</button>`;
-    const wishLabel = g.wished ? 'Quitar de mi wishlist' : 'A mi wishlist de Steam';
-    const sw = preview || common || g.bundle ? '' : `<button class="swbtn" data-focus="wish-${esc(g.id)}" aria-label="${wishLabel} · ${esc(g.name)}" data-sw="${esc(g.id)}" title="Se guarda en tu cuenta de Steam">${g.wished ? '♥' : '♡'} ${wishLabel}</button>`;
+    const sw = preview || common ? '' : steamWishLink(g);
     const hide = !preview && mode === 'deals' ? `<button class="hbtn" data-focus="hide-${esc(g.id)}" aria-label="Ocultar ${esc(g.name)}" data-hide="${esc(g.id)}">✕ Ocultar</button>` : '';
     const pref = preview || g.bundle ? '' : [1, -1].map(sign =>
       `<button class="sec pref" data-focus="vote-${esc(g.id)}-${sign}" aria-label="${sign > 0 ? 'Más como este' : 'Menos como este'} · ${esc(g.name)}" data-game="${esc(g.id)}" data-sign="${sign}" aria-pressed="${votes[g.id]?.sign === sign}">${sign > 0 ? 'Más como este' : 'Menos como este'}</button>`).join('');
@@ -1160,7 +1228,8 @@ async function addExcl(text) {
   const hit = findTag(text);
   if (!hit || excl.includes(hit)) return;
   await ensureTag(hit);
-  excl.push(hit); page = 1; $('qx').value = ''; store.set({ excl }); view();
+  excl = await updateSetting('excl', [], list => [...new Set([...list, hit])]);
+  page = 1; $('qx').value = ''; view();
 }
 // Desplegable propio de etiquetas: lista completa con scroll, recuento y manejo con teclado
 function setupAC(input, box, onPick) {
@@ -1370,19 +1439,19 @@ async function loadLows(items, allPages = false) {
 /* ---------- contexto (biblioteca + gustos) ---------- */
 async function buildContext(job) {
   let sid = $('sid').value.trim(), key = $('key').value.trim(), cred;
+  status('Detectando tu sesión de Steam…');
+  const au = await authInfo(job);
+  check(job);
+  if (sid !== $('sid').value.trim()) throw new Error('Cambió la cuenta configurada. Vuelve a buscar.');
   if (key && /^\d{17}$/.test(sid)) cred = { key };
-  else {
-    status('Detectando tu sesión de Steam…');
-    const au = await authInfo(job);
-    check(job);
-    if (au) { sid = au.steamid; cred = { token: au.token }; $('sid').value = sid; }
+  else if (au && (!sid || sid === au.steamid)) {
+    sid = au.steamid;
+    cred = { token: au.token };
+    $('sid').value = sid;
   }
   const configured = $('fam').value.split(/[\s,;]+/).filter(Boolean);
   const fam = [...new Set(configured.filter(f => f !== sid))];
   if (fam.some(f => !/^\d{17}$/.test(f))) throw new Error('Los SteamID64 de la familia deben tener 17 dígitos y separarse con comas.');
-  // Una búsqueda guardada sustituye los filtros solo al confirmar sus resultados.
-  await store.set({ sid, key, fam: $('fam').value, itad: $('itad').value,
-    ...(job?.previousFilters ? {} : readDealInputs()) });
   const st = await store.get(['tags', 'meta']);
   check(job);
   cache = st.tags || {}; meta = st.meta || {};
@@ -1390,14 +1459,16 @@ async function buildContext(job) {
   let unavailable = false;
   const compare = job?.type === 'common';
   const owners = compare && !configured.length ? new Map() : null;
-  const [lib, ud, shared] = cred ? await Promise.all([
-    owned(sid, cred, job).catch(() => { unavailable = true; return []; }), userdata(job), familyShared(sid, cred, job, owners)
-  ]) : [[], { owned: [], wish: [] }, []];
+  const [lib, session, shared] = cred ? await Promise.all([
+    owned(sid, cred, job).catch(() => { unavailable = true; return []; }), sessionData(sid, au, job), familyShared(sid, cred, job, owners)
+  ]) : [[], null, []];
   check(job);
+  const ud = session || { owned: [], wish: [] };
   const ownedIds = new Set(lib.map(g => String(g.appid)));
   ud.owned.forEach(id => ownedIds.add(id));
   let famMsg = unavailable ? ' No se pudo leer la biblioteca. Revisa la sesión, la clave o la privacidad. Pueden aparecer juegos que ya tienes.' : '';
   if (!cred) famMsg = ' No he podido detectar tu cuenta. Puedes explorar con valoraciones locales. Inicia sesión en Steam y vuelve a buscar para excluir juegos que ya tienes.';
+  if (sid && !session) famMsg += ' Sesión sin verificar para esta cuenta. Se han omitido los datos de la tienda. Revisa el SteamID y vuelve a buscar.';
   if (shared.length) { shared.forEach(id => ownedIds.add(id)); famMsg += ` Biblioteca familiar detectada (${shared.length} juegos).`; }
   let others = owners ? [...owners.values()] : [];
   if (cred && fam.length && !(compare && unavailable)) {
@@ -1446,7 +1517,7 @@ async function buildContext(job) {
   const libTop = played.filter(g => g.name && Number.isFinite(g.playtime_forever))
     .map(g => ({ name: g.name, hours: Math.round(g.playtime_forever / 60), tags: cache[g.appid]?.tags || {} }));
   const auth = !cred ? 'sin sesión' : cred.token ? 'sesión de Steam (sin API key)' : 'API key';
-  return { auth, lib: libTop, wishIds,
+  return { auth, accountId: session ? sid : null, lib: libTop, wishIds,
     sample, ...Gustos.learn(sample, cache, selectedProfile()), ownedIds, famMsg };
 }
 
@@ -1765,8 +1836,9 @@ async function manual() {
   $('s').removeAttribute?.('aria-invalid');
   const job = startSearch('manual');
   try {
-    const context = ctx || await buildContext(job);
+    const context = await buildContext(job);
     check(job);
+    if (context.accountId && context.accountId === ctx?.accountId) context.searchAt = ctx.searchAt;
     ctx = context;
     status(`Buscando «${q}»…`);
     const t = encodeURIComponent(q);
@@ -1863,7 +1935,22 @@ async function refreshWish() {
   try { wishPrices = (await chrome.runtime.sendMessage({ type: 'check' })) || {}; } catch (e) {}
   renderWish();
 }
-async function saveWish() { await store.set({ wish }); renderWish(); view(); }
+async function saveWish(update) {
+  wish = await updateSetting('wish', [], update);
+  renderWish();
+  view();
+}
+function addWatched(items) {
+  return saveWish(list => {
+    const known = new Set(list.map(w => w.id));
+    for (const item of items) {
+      if (known.has(item.id)) continue;
+      known.add(item.id);
+      list.push(item);
+    }
+    return list;
+  });
+}
 
 // Prueba una petición a cada servicio y dice cuál deniega el acceso
 // Si una imagen no carga, prueba otras rutas conocidas y, si ninguna sirve, la oculta
@@ -1919,7 +2006,7 @@ async function copyReport() {
     ...((s.errlog || []).slice(-10).map(x => `  ${x.t.slice(0, 19).replace('T', ' ')} ${x.w ? '[' + x.w + '] ' : ''}${x.m}`)),
     (s.errlog || []).length ? '' : '  ninguno'
   ].filter(l => l !== '');
-  try { await navigator.clipboard.writeText(redact(lines.join('\n'))); status('Informe copiado al portapapeles. Pégalo en un mensaje: no contiene tus claves.'); }
+  try { await navigator.clipboard.writeText(redact(lines.join('\n'))); status('Informe copiado. Revisa los datos antes de compartirlo.'); }
   catch (e) { status('No se pudo copiar el informe.'); }
 }
 
@@ -1932,66 +2019,46 @@ async function importWishlist() {
   setBusy(true);
   try {
     status('Leyendo tu wishlist de Steam…');
-    let ids = (await userdata()).wish;
+    const configured = $('sid').value.trim(), key = $('key').value.trim();
+    const au = await authInfo();
+    const sid = configured || au?.steamid;
+    let ids = (await sessionData(sid, au))?.wish || [];
+    const fromSession = ids.length > 0;
     if (!ids.length) {
-      const sid = $('sid').value.trim(), key = $('key').value.trim();
-      if (/^\d{17}$/.test(sid)) {
-        const r = await fetch(`https://api.steampowered.com/IWishlistService/GetWishlist/v1/?steamid=${sid}${key ? '&key=' + key : ''}`);
-        if (r.ok) ids = (((await r.json()).response || {}).items || []).map(i => String(i.appid));
+      if (configured && /^\d{17}$/.test(sid)) {
+        try {
+          const r = await fetch(`https://api.steampowered.com/IWishlistService/GetWishlist/v1/?steamid=${sid}${key ? '&key=' + encodeURIComponent(key) : ''}`,
+            { credentials: 'omit', cache: 'no-store', redirect: 'error' });
+          if (r.ok) ids = (((await r.json()).response || {}).items || []).map(i => String(i.appid)).filter(id => /^\d+$/.test(id));
+        } catch { throw new Error('No se pudo consultar la wishlist de la cuenta configurada.'); }
       }
     }
+    if (configured !== $('sid').value.trim()) throw new Error('Cambió la cuenta configurada. Vuelve a importar.');
     if (!ids.length) throw new Error('No he encontrado tu wishlist. Inicia sesión en Steam en este navegador o comprueba que tu lista de deseados sea pública.');
     const have = new Set(wish.map(w => w.id));
     const fresh = ids.filter(id => !have.has(id));
     if (!fresh.length) return status('Tu wishlist ya está toda en la lista de vigilancia.');
-    const target = watchTarget();
+    const target = watchTarget(), region = cc, additions = [];
     let k = 0;
     await pool(fresh, 4, async id => {
       let name = '';
       try { name = (await hoverInfo(id)).name; } catch (e) {}
-      wish.push({ cc, id, name: name || `Juego ${id}`, img: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/capsule_184x69.jpg`, target });
+      additions.push({ cc: region, id, name: name || `Juego ${id}`, img: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/capsule_184x69.jpg`, target });
       status(`Importando wishlist… ${++k}/${fresh.length}`);
     });
-    await saveWish(); await refreshWish();
+    if ((fromSession && (await authInfo())?.steamid !== sid) || configured !== $('sid').value.trim())
+      throw new Error('Cambió la cuenta o la sesión. Vuelve a importar.');
+    await addWatched(additions); await refreshWish();
     status(`Importados ${fresh.length} juegos con límite de ${eur(target)}. Ajusta el límite de cada uno en la lista.`);
   } catch (e) { logErr(e); status(e.message); }
   finally { setBusy(false); }
 }
 
-// Añade o quita un juego de tu lista de deseados de Steam (usa tu sesión abierta en el navegador)
-async function toggleSteamWish(id, btn) {
-  const g = done.find(x => x.id === id);
-  if (!g) return;
-  const origin = ctx;
-  btn.disabled = true;
-  try {
-    const ck = await chrome.cookies.get({ url: 'https://store.steampowered.com', name: 'sessionid' });
-    if (!ck) throw new Error('Inicia sesión en Steam en este navegador (store.steampowered.com) para usar tu wishlist.');
-    const add = !g.wished;
-    const r = await fetch(`https://store.steampowered.com/api/${add ? 'addtowishlist' : 'removefromwishlist'}`, {
-      method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ sessionid: ck.value, appid: id })
-    });
-    const j = await r.json().catch(() => null);
-    if (!j || !j.success) throw new Error('Steam no aceptó el cambio en tu wishlist. Prueba desde la página del juego.');
-    if (ctx !== origin) return status('Wishlist actualizada en Steam. Vuelve a buscar para actualizar tu perfil.');
-    g.wished = add;
-    if (ctx) {
-      if (add) ctx.wishIds.add(id); else ctx.wishIds.delete(id);
-      ctx.sample.desired = Gustos.sample([], ctx.wishIds).desired;
-      if (add && !cache[id] && g.tagList.length && (g.hasBulkTags || mode === 'manual')) cache[id] = tagInfo(g.tagList);
-      Object.assign(ctx, Gustos.learn(ctx.sample, cache, selectedProfile()));
-      refreshAnalysis();
-      applyVotes();
-      if (origin.searchAt) await withProfileLock(async () => {
-        if ((await store.get('profileAt')).profileAt === origin.searchAt && ctx === origin)
-          await store.set(alertProfile());
-      });
-    }
-    status(add ? `«${g.name}» añadido a tu wishlist de Steam.` : `«${g.name}» quitado de tu wishlist de Steam.`);
-    view();
-  } catch (e) { logErr(e); status(e.message); btn.disabled = false; }
+// La decisión final y la identificación de la cuenta corresponden a Steam.
+function steamWishLink(g) {
+  if (g.bundle || !/^[1-9]\d*$/.test(g.id) || !Number.isSafeInteger(Number(g.id))) return '';
+  const label = g.wished ? 'En tu wishlist · Ver en Steam' : 'Gestionar wishlist en Steam';
+  return `<a class="swbtn" data-focus="wish-${g.id}" aria-label="${label} · ${esc(g.name)} (nueva pestaña)" href="https://store.steampowered.com/app/${g.id}" target="_blank" rel="noopener noreferrer" title="Revisa tu cuenta en Steam y vuelve a buscar tras cambiar tus deseados">${g.wished ? '♥' : '♡'} ${label}</a>`;
 }
 
 function renderSaved() {
@@ -2000,55 +2067,84 @@ function renderSaved() {
 const BACKUP = ['sid', 'fam', 'max', 'minUser', 'minPress', 'yFrom', 'yTo', 'minOff', 'cc', 'psize', 'compact', 'grid', 'wishfirst', 'packs', 'alert', 'wish', 'hidden', 'excl', 'saved', 'votes', 'profiles', 'features'];
 
 function redact(message) {
-  return message.replace(/((?:key|access_token|sessionid)=)[^&\s]+/gi, '$1[oculto]');
+  // También se aplica al copiar diagnósticos generados por versiones anteriores.
+  return message
+    .replace(/\b(?:cookie|authorization)\s*:[^\r\n]*/gi, '[cabecera oculta]')
+    .replace(/((?:key|itad|access_token|webapi_token|sessionid|steamid)["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^&\s]+)/gi, '$1[oculto]')
+    .replace(/\b\d{17}\b/g, '[cuenta oculta]');
 }
 
 function readBackup(data) {
   const invalid = () => { throw new Error('Copia de ajustes no válida'); };
   const record = x => x && typeof x === 'object' && !Array.isArray(x);
   const strings = x => Array.isArray(x) && x.every(v => typeof v === 'string');
+  const pick = (obj, keys) => Object.fromEntries(Object.entries(obj).filter(([k]) => keys.includes(k)));
+  function validateInput(k, value) {
+    if (typeof value !== 'string' && typeof value !== 'number') invalid();
+    const text = String(value).trim();
+    if (!text) return;
+    if (k === 'max') {
+      if (readBudget(text).error) invalid();
+    } else if (k === 'yFrom' || k === 'yTo') {
+      if (!/^[1-9]\d{3}$/.test(text)) invalid();
+    } else if (!/^\d{1,3}$/.test(text) || +text > 100) invalid();
+  }
   if (!record(data)) invalid();
-  const out = Object.fromEntries(Object.entries(data).filter(([k]) => BACKUP.includes(k)));
+  const out = pick(data, BACKUP);
   if (!Object.keys(out).length) invalid();
   for (const [k, value] of Object.entries(out)) {
     if (k === 'cc') {
       if (typeof value !== 'string' || !Object.hasOwn(REGIONS, value)) invalid();
+    } else if (k === 'sid' || k === 'fam') {
+      if (typeof value !== 'string') invalid();
+      const ids = k === 'sid' ? [value.trim()] : value.split(/[\s,;]+/);
+      if (ids.some(id => id && !/^\d{17}$/.test(id))) invalid();
     } else if (k === 'profiles') {
       try { out.profiles = parseProfiles(value); } catch { invalid(); }
     } else if (k === 'votes') {
       if (!record(value)) invalid();
+      out.votes = {};
       for (const [id, vote] of Object.entries(value)) {
         if (!/^\d+$/.test(id) || !record(vote) || ![1, -1].includes(vote.sign) ||
             !strings(vote.tags) || vote.tags.length > 6 || new Set(vote.tags).size !== vote.tags.length) invalid();
-        value[id] = { sign: vote.sign, tags: vote.tags };
+        out.votes[id] = { sign: vote.sign, tags: vote.tags };
       }
     } else if (k === 'wish') {
       const seen = new Set();
       if (!Array.isArray(value)) invalid();
-      for (const w of value) {
+      out.wish = value.map(w => {
         if (!record(w) || typeof w.id !== 'string' || !/^\d+$/.test(w.id) || seen.has(w.id) ||
             typeof w.name !== 'string' || !Number.isFinite(w.target) || w.target <= 0 ||
             ('cc' in w && (typeof w.cc !== 'string' || !Object.hasOwn(REGIONS, w.cc)))) invalid();
         seen.add(w.id);
-        w.img = 'https://cdn.cloudflare.steamstatic.com/steam/apps/' + w.id + '/capsule_184x69.jpg';
-      }
+        return { ...pick(w, ['name', 'id', 'target', 'cc']),
+          img: 'https://cdn.cloudflare.steamstatic.com/steam/apps/' + w.id + '/capsule_184x69.jpg' };
+      });
     } else if (k === 'features') {
       if (!validFeatures(value)) invalid();
     } else if (k === 'saved') {
-      if (!Array.isArray(value) || !value.every(v => record(v) && typeof v.name === 'string' &&
-          strings(v.sel ?? []) && strings(v.excl ?? []) &&
-          (!('packs' in v) || typeof v.packs === 'boolean') &&
-          (!('features' in v) || validFeatures(v.features)) &&
-          (!('onlyLows' in v) || typeof v.onlyLows === 'boolean'))) invalid();
+      if (!Array.isArray(value)) invalid();
+      out.saved = value.map(v => {
+        if (!record(v) || typeof v.name !== 'string' || !v.name.trim() ||
+            ('sel' in v && !strings(v.sel)) || ('excl' in v && !strings(v.excl)) ||
+            ('kind' in v && !['', 'indie', 'aa', 'aaa', 'noindie'].includes(v.kind)) ||
+            ('packs' in v && typeof v.packs !== 'boolean') ||
+            ('features' in v && !validFeatures(v.features)) ||
+            ('onlyLows' in v && typeof v.onlyLows !== 'boolean')) invalid();
+        for (const field of dealInputs) if (field in v) validateInput(field, v[field]);
+        return pick(v, ['name', ...dealInputs, 'sel', 'excl', 'kind', 'packs', 'features', 'onlyLows']);
+      });
     } else if (k === 'alert') {
-      if (!record(value) || typeof value.on !== 'boolean' || !Number.isFinite(value.aff)) invalid();
+      if (!record(value) || typeof value.on !== 'boolean' || !Number.isFinite(value.aff) ||
+          value.aff < 1 || value.aff > 100) invalid();
+      out.alert = { on: value.on, aff: value.aff };
     } else if (k === 'hidden' || k === 'excl') {
-      if (!strings(value)) invalid();
+      if (!strings(value) || (k === 'hidden' && value.some(id => !/^b?\d+$/.test(id)))) invalid();
     } else if (['compact', 'grid', 'wishfirst', 'packs'].includes(k)) {
       if (typeof value !== 'boolean') invalid();
     } else if (k === 'psize') {
-      if (![20, 50, 100].includes(Number(value))) invalid();
-    } else if (typeof value !== 'string' && typeof value !== 'number') invalid();
+      if (![20, 50, 100, '20', '50', '100'].includes(value)) invalid();
+    } else validateInput(k, value);
   }
   return out;
 }
@@ -2059,9 +2155,6 @@ function readBackup(data) {
     if ($('budgetPanel').open && done.length) renderBudget(filtered());
   });
   votes = (await store.get('votes')).votes || {};
-  chrome.storage.onChanged?.addListener((changes, area) => {
-    if (area === 'local' && changes.votes) showVotes(changes.votes.newValue || {});
-  });
   $('resetVotes').hidden = !Object.keys(votes).length;
   $('resetVotes').onclick = () => {
     if (confirm('¿Restablecer tus valoraciones locales? Se conservan tu historial y tu wishlist.')) return saveVotes({});
@@ -2073,7 +2166,7 @@ function readBackup(data) {
   const FIELDS = ['sid', 'key', 'max', 'fam', 'minUser', 'minPress', 'yFrom', 'yTo', 'minOff', 'itad'];
   $('advanced').open = hasFilters();
   // Se guarda al escribir (no hace falta buscar antes)
-  FIELDS.forEach(k => { $(k).addEventListener('input', () => store.set(Object.fromEntries(FIELDS.map(f => [f, $(f).value])))); });
+  FIELDS.forEach(k => $(k).addEventListener('input', () => saveSettings({ [k]: $(k).value })));
   $('itad').oninput = () => { resetHistory(); if (done.length) view(false); };
   $('itad').onchange = () => { if (done.length) view(); };
   $('retryHistory').onclick = () => { historyFailed = false; view(); $('results').focus(); };
@@ -2090,8 +2183,62 @@ function readBackup(data) {
   const al = s.alert || {}; $('alertOn').checked = !!al.on; $('alertAff').value = al.aff || 80;
   saved = s.saved || []; renderSaved();
   wish = (s.wish || []).map(w => ({ ...w, cc: w.cc || cc }));
-  if (s.wish?.some(w => !w.cc)) await chrome.storage.local.set({ wish });
   meta = s.meta || {}; excl = s.excl || []; hidden = new Set(s.hidden || []);
+  function applySettings(changes) {
+    const value = k => changes[k]?.newValue;
+    for (const k of FIELDS) {
+      if (!changes[k] || $(k).value === value(k)) continue;
+      $(k).value = value(k) ?? '';
+      if (k === 'itad') resetHistory();
+    }
+    if (changes.cc && REGIONS[value('cc')] && cc !== value('cc')) {
+      cc = $('cc').value = value('cc');
+      reset(); ctx = null; refreshAnalysis(); setCur();
+      status('País cambiado en otra pestaña. Busca de nuevo para ver los precios locales.');
+    }
+    if (changes.psize) { PAGE = +value('psize') || 20; $('psize').value = String(PAGE); page = 1; }
+    if (changes.compact || changes.grid) {
+      for (const k of ['compact', 'grid']) if (changes[k]) $(k).checked = !!value(k);
+      layout($('compact').checked ? 'compact' : $('grid').checked ? 'grid' : 'listView');
+    }
+    for (const k of ['packs', 'wishfirst']) if (changes[k]) $(k).checked = !!value(k);
+    if (changes.alert) {
+      $('alertOn').checked = !!value('alert')?.on;
+      $('alertAff').value = value('alert')?.aff || 80;
+    }
+    if (changes.saved) { saved = value('saved') || []; renderSaved(); }
+    if (changes.wish) {
+      wish = (value('wish') || []).map(w => ({ ...w, cc: w.cc || cc }));
+      renderWish();
+    }
+    if (changes.hidden) hidden = new Set(value('hidden') || []);
+    if (changes.excl) excl = value('excl') || [];
+    if (changes.features) setFeatures(value('features'));
+    if (changes.profiles && value('profiles') && hasProfileDraft()) {
+      $('profileStatus').textContent = 'El perfil cambió en otra pestaña. Conservamos tu borrador. Copia tus cambios antes de recargar.';
+    } else if (changes.profiles && value('profiles')) {
+      profiles = parseProfiles(value('profiles'));
+      if (ctx?.sample) Object.assign(ctx, Gustos.learn(ctx.sample, cache, selectedProfile()));
+      renderProfile();
+      applyVotes();
+    }
+    if (done.length) view(false);
+  }
+  chrome.storage.onChanged?.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.votes) showVotes(changes.votes.newValue || {});
+    const settings = Object.fromEntries(Object.entries(changes).filter(([k]) =>
+      k !== 'votes' && (BACKUP.includes(k) || FIELDS.includes(k))));
+    if (!Object.keys(settings).length) return;
+    if (!searchJob) return applySettings(settings);
+    // No mezclar criterios ni regiones durante una descarga.
+    const job = searchJob;
+    Object.assign(job.pendingSettings ||= {}, settings);
+    job.applyChanges = () => applySettings(job.pendingSettings);
+  });
+  if (s.wish?.some(w => !w.cc)) {
+    wish = await updateSetting('wish', [], list => list.map(w => ({ ...w, cc: w.cc || cc })));
+  }
   renderWish(); refreshWish();
   setCur();
   $('ver').textContent = chrome.runtime.getManifest().version;
@@ -2099,17 +2246,26 @@ function readBackup(data) {
   $('wok').onclick = () => { $('welcome').hidden = true; store.set({ welcomed: true }); $('search').focus(); };
   $('helpbtn').onclick = () => { $('welcome').hidden = false; $('wok').focus(); $('welcome').scrollIntoView(); };
   $('report').onclick = copyReport;
-  const savePrefs = () => store.set({ cc, psize: PAGE, compact: $('compact').checked, grid: $('grid').checked, wishfirst: $('wishfirst').checked, packs: $('packs').checked,
-    alert: { on: $('alertOn').checked, aff: num($('alertAff').value) || 80 } });
-  $('cc').onchange = () => { cc = $('cc').value; reset(); ctx = null; refreshAnalysis(); setCur(); savePrefs(); status('País cambiado. Busca de nuevo para ver los precios locales.'); };
-  $('psize').onchange = () => { PAGE = +$('psize').value; page = 1; savePrefs(); view(); };
+  $('cc').onchange = () => { cc = $('cc').value; reset(); ctx = null; refreshAnalysis(); setCur(); status('País cambiado. Busca de nuevo para ver los precios locales.'); return saveSettings({ cc }); };
+  $('psize').onchange = () => { PAGE = +$('psize').value; page = 1; view(); return saveSettings({ psize: PAGE }); };
   for (const id of ['listView', 'compact', 'grid']) {
-    $(id).onchange = () => { layout($(id).checked ? id : 'listView'); return savePrefs(); };
+    $(id).onchange = () => {
+      layout($(id).checked ? id : 'listView');
+      return saveSettings({ compact: $('compact').checked, grid: $('grid').checked });
+    };
   }
-  $('wishfirst').onchange = () => { savePrefs(); view(); };
-  $('packs').onchange = savePrefs; $('alertOn').onchange = savePrefs; $('alertAff').onchange = savePrefs;
+  $('wishfirst').onchange = () => { view(); return saveSettings({ wishfirst: $('wishfirst').checked }); };
+  $('packs').onchange = () => saveSettings({ packs: $('packs').checked });
+  const saveAlert = patch => updateSetting('alert', { on: false, aff: 80 }, current => ({ ...current, ...patch }));
+  $('alertOn').onchange = () => saveAlert({ on: $('alertOn').checked });
+  $('alertAff').onchange = async () => {
+    const aff = Number($('alertAff').value.trim().replace(',', '.'));
+    if (aff >= 1 && aff <= 100) return saveAlert({ aff });
+    $('alertAff').value = (await store.get('alert')).alert?.aff || 80;
+    status('Usa un umbral entre 1 y 100. Se conserva el valor anterior.');
+  };
   $('alertNow').onclick = async () => {
-    await savePrefs();
+    await withSettingsLock(() => store.get('alert'));
     status('Comprobando ofertas nuevas… (puede tardar un par de minutos)');
     try {
       const r = await chrome.runtime.sendMessage({ type: 'alert-now' });
@@ -2122,8 +2278,10 @@ function readBackup(data) {
     if (!name) return;
     const snap = { name, ...readDealInputs(), kind: $('kind').value, packs: $('packs').checked,
       excl: [...excl], sel: [...sel], onlyLows: $('onlyLows').checked, features: readFeatures() };
-    saved = saved.filter(x => x.name !== name).concat(snap);
-    await store.set({ saved }); renderSaved(); status(`Búsqueda «${name}» guardada.`);
+    try { readBackup({ saved: [snap] }); }
+    catch { return status('Revisa el presupuesto, los porcentajes y los años antes de guardar la búsqueda.'); }
+    saved = await updateSetting('saved', [], list => list.filter(x => x.name !== name).concat(snap));
+    renderSaved(); status(`Búsqueda «${name}» guardada.`);
   };
   $('saved').onchange = () => {
     if (!$('saved').value) return;
@@ -2135,10 +2293,17 @@ function readBackup(data) {
     if (!$('saved').value) return;
     const i = +$('saved').value;
     if (!saved[i]) return;
-    saved.splice(i, 1); await store.set({ saved }); renderSaved(); status('Búsqueda borrada.');
+    const name = saved[i].name;
+    saved = await updateSetting('saved', [], list => list.filter(x => x.name !== name));
+    renderSaved(); status('Búsqueda borrada.');
   };
   $('bexp').onclick = async () => {
-    const d = await store.get(BACKUP);
+    let d;
+    try { d = readBackup(await store.get(BACKUP)); }
+    catch (error) {
+      if (!(error instanceof StorageError)) status('No se pudo exportar. Revisa los ajustes guardados y los campos incompletos.');
+      return;
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }));
     a.download = 'steam-ofertas-ajustes.json'; a.click();
@@ -2149,11 +2314,17 @@ function readBackup(data) {
   $('impfile').onchange = async e => {
     const f = e.target.files[0];
     if (!f) return;
+    e.target.value = '';
+    let data;
+    try { data = readBackup(JSON.parse(await f.text())); }
+    catch { return status('El archivo no es válido. Revisa la copia de ajustes.'); }
+    // Validar antes de escribir todos los campos juntos y respetar los editores concurrentes.
+    const write = () => store.set(data);
     try {
-      const d = JSON.parse(await f.text());
-      await chrome.storage.local.set(readBackup(d));
-      location.reload();
-    } catch (err) { status('El archivo no es válido.'); }
+      await withSettingsLock(() => withProfileLock(() => globalThis.navigator?.locks
+        ? navigator.locks.request('steam-ofertas-votes', write) : write()));
+    } catch { return status('No se pudo guardar la copia. Comprueba el espacio disponible y vuelve a intentarlo.'); }
+    location.reload();
   };
   $('go').onclick = () => run();
   $('sbtn').onclick = manual;
@@ -2181,10 +2352,11 @@ function readBackup(data) {
     $('onlyLows').checked = false;
     $('kind').value = $('q').value = $('qx').value = '';
     setFeatures();
-    store.set({ excl, features: {} }); view(); $('results').focus();
+    saveSettings({ excl, features: {} }); view(); $('results').focus();
   };
-  $('unhide').onclick = () => {
-    hidden.clear(); store.set({ hidden: [] }); view(); $('results').focus();
+  $('unhide').onclick = async () => {
+    await saveSettings({ hidden: [] });
+    hidden.clear(); view(); $('results').focus();
     status('Juegos ocultos restaurados. Vuelve a buscar para incluir los que se omitieron al descargar ofertas.');
   };
   $('copy').onclick = async () => {
@@ -2206,7 +2378,9 @@ function readBackup(data) {
   $('chips').onclick = e => {
     const t = e.target.dataset.t, x = e.target.dataset.x;
     if (t) { sel = sel.filter(v => v !== t); page = 1; view(); $('q').focus(); }
-    if (x) { excl = excl.filter(v => v !== x); store.set({ excl }); page = 1; view(); $('qx').focus(); }
+    if (x) return updateSetting('excl', [], list => list.filter(v => v !== x)).then(list => {
+      excl = list; page = 1; view(); $('qx').focus();
+    });
   };
   const goPage = e => {
     const p = +e.target.dataset.p;
@@ -2220,24 +2394,24 @@ function readBackup(data) {
       if (game) return saveVotes(current => Gustos.vote(current, game, Number(pref.dataset.sign)));
       return;
     }
-    const sb = e.target.closest('.swbtn');
-    if (sb) { toggleSteamWish(sb.dataset.sw, sb); return; }
     const hb = e.target.closest('.hbtn');
-    if (hb) { hidden.add(hb.dataset.hide); store.set({ hidden: [...hidden] }); view(); return; }
+    if (hb) return updateSetting('hidden', [], list => [...new Set([...list, hb.dataset.hide])]).then(list => {
+      hidden = new Set(list); view();
+    });
     const b = e.target.closest('.wbtn');
     if (!b || !b.dataset.id) return;
-    wish.push({ cc, id: b.dataset.id, name: b.dataset.name, img: b.dataset.img, target: watchTarget() });
-    saveWish().then(refreshWish);
+    return addWatched([{ cc, id: b.dataset.id, name: b.dataset.name, img: b.dataset.img, target: watchTarget() }]).then(refreshWish);
   };
   $('wish').onchange = e => {
     const el = e.target;
     if (!el.classList.contains('wt-in')) return;
     const w = wish.find(x => x.id === el.dataset.id), v = num(el.value);
-    if (w && Number.isFinite(v) && v > 0) { w.target = v; saveWish().then(refreshWish); }
+    if (w && Number.isFinite(v) && v > 0) return saveWish(list =>
+      list.map(item => item.id === w.id && item.cc === w.cc ? { ...item, target: v } : item)).then(refreshWish);
     else renderWish();
   };
   $('wish').onclick = e => {
     const id = e.target.classList.contains('del') && e.target.dataset.id;
-    if (id) { wish = wish.filter(w => w.id !== id); saveWish(); }
+    if (id) return saveWish(list => list.filter(w => w.id !== id));
   };
 })();

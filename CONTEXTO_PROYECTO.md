@@ -1,5 +1,13 @@
 # Ofertas a tu gusto para Steam
 
+## Continuidad del hito 7.5
+
+La referencia v7.4-baseline conserva el origen. En el cierre de 7.5 se sustituyó el POST por steamWishLink, un enlace a la ficha oficial. authInfo y sessionData mantienen la lectura verificada para personalizar, identificar deseados e importar a vigilancia. No hay acceso directo a cookies. Los cambios hechos en Steam se leen al repetir la búsqueda. updateSetting coordina listas con Web Locks, applySettings sincroniza pestañas y readBackup valida copias.
+
+El propietario confirmó el reconocimiento de cuenta, el comportamiento sin sesión y la persistencia con importación y exportación. Consulta PRUEBAS_MANUALES.md para las migraciones y las pruebas de navegador. El alcance autorizado incluye 7.6, sin fusión de su PR ni cambios de versión o desarrollo de 7.7.
+
+La nueva serie de tests/matematicas.test.cjs usa semilla 7501 y 500 catálogos de nueve juegos. Se desconoce la semilla de la comprobación puntual anterior. Consulta AGENTS.md, README.md, CHANGELOG.md, ROADMAP.md y PRUEBAS_MANUALES.md. La descripción histórica siguiente sirve como referencia de 7.4.
+
 Documento de contexto para empezar una conversación nueva. Estado revisado el 18 de diciembre de 2026.
 
 ## 1. Qué estamos construyendo
@@ -32,7 +40,7 @@ Los números 7.0 a 7.4 identifican hitos de trabajo. No hay que interpretar la t
 
 1. En Chrome abre `chrome://extensions` o en Edge `edge://extensions`. Activa el modo de desarrollador, pulsa **Cargar descomprimida** y elige la raíz del proyecto. Si ya está cargada desde esa carpeta, utiliza **Recargar** y vuelve a abrir la interfaz. Conserva una copia de ajustes antes de probar una migración.
 2. Inicia sesión en la tienda de Steam en el mismo navegador para obtener la experiencia personalizada. Pulsa el icono de la extensión. Se abre una pestaña propia con la interfaz.
-3. En **Cuenta y biblioteca familiar** puedes dejar SteamID64 y clave de Steam vacíos si la sesión se detecta correctamente. Como alternativa se pueden usar un SteamID64 de 17 dígitos y una clave de la API de Steam. Esa alternativa no sustituye la sesión en todas las operaciones, en particular modificar la wishlist real. Una biblioteca privada o inaccesible limita la personalización.
+3. En **Cuenta y biblioteca familiar** puedes dejar SteamID64 y clave de Steam vacíos si la sesión se detecta correctamente. Como alternativa se pueden usar un SteamID64 de 17 dígitos y una clave de la API de Steam. La ficha oficial gestiona los cambios de wishlist. Una biblioteca privada o inaccesible limita la personalización.
 4. Elige país, introduce un precio máximo, por ejemplo 20,00 €, y pulsa **Buscar ofertas**. Para empezar, usa pocos filtros. La clave de IsThereAnyDeal es opcional y habilita la comparación histórica.
 5. Examina las explicaciones, prueba un voto, ordena por calidad del precio y abre **Combinar ofertas con mi presupuesto**. Guarda una búsqueda si quieres repetirla. Si encuentras un error, usa **Diagnóstico** y revisa **Copiar informe** antes de compartirlo.
 
@@ -119,7 +127,7 @@ Cantidad y variedad usan ordenación por precio. Las demás estrategias pueden r
 
 | Función | Comportamiento |
 |---|---|
-| Wishlist de Steam | Es la lista de deseados real de la cuenta. Añadir o quitar un juego modifica Steam cuando la sesión y la operación lo permiten. |
+| Wishlist de Steam | Es la lista de deseados real de la cuenta. La extensión abre la ficha y el usuario decide allí si añade o quita el juego. |
 | Vigilancia local | El usuario fija un precio objetivo por juego. Puede importar deseados a la vigilancia. Cada aviso conserva su país y moneda originales. |
 | Aviso diario | Busca ofertas nuevas por encima de un umbral de afinidad, inicialmente 80 %, usando país, precio máximo y perfil guardados de la última búsqueda de ofertas, además de los votos. |
 
@@ -145,9 +153,9 @@ La vigilancia evita repetir el mismo precio o avisar por una subida dentro del l
 
 El navegador carga `gustos.js`, `ofertas.js`, `optimizador.js`, `filtros.js` y finalmente `app.js`. Antes de modificar módulos compartidos comprueba su uso tanto en la página como en el servicio de fondo y en los entornos simulados de las pruebas. No se necesita un servidor de desarrollo ni compilación para cargar la carpeta.
 
-**Servicios externos.** Steam Store aporta sesión, catálogo, descuentos y operaciones con la wishlist. La API de Steam aporta información de cuenta y biblioteca, según permisos y visibilidad. SteamSpy sirve de respaldo para etiquetas. IsThereAnyDeal aporta el historial opcional. Algunas consultas dependen de rutas internas y del HTML de Steam. Cambios del proveedor, límites de peticiones o datos incompletos pueden provocar fallos aun cuando todas las pruebas locales pasen.
+**Servicios externos.** Steam Store aporta sesión, catálogo, descuentos y lectura de la wishlist. La API de Steam aporta información de cuenta y biblioteca, según permisos y visibilidad. SteamSpy sirve de respaldo para etiquetas. IsThereAnyDeal aporta el historial opcional. Algunas consultas dependen de rutas internas y del HTML de Steam. Cambios del proveedor, límites de peticiones o datos incompletos pueden provocar fallos aun cuando todas las pruebas locales pasen.
 
-**Privacidad.** El manifiesto declara `storage`, `alarms`, `notifications` y `cookies`, además de acceso a los cuatro dominios de datos. Las claves opcionales se guardan en el almacenamiento local sin cifrado adicional. Los ajustes exportados excluyen las claves API, pero pueden contener identificadores personales, votos, etiquetas, perfiles, juegos vigilados, ocultos y búsquedas. Los perfiles inferidos y las credenciales no deben acabar en informes públicos. Las copias anteriores a 6.9 pueden contener claves. Para depurar, usar datos de prueba y revisar los registros antes de compartirlos.
+**Privacidad.** El manifiesto declara `storage`, `alarms` y `notifications`, además de acceso a los cuatro dominios de datos. Las claves opcionales se guardan en el almacenamiento local sin cifrado adicional. Los ajustes exportados excluyen las claves API, pero pueden contener identificadores personales, votos, etiquetas, perfiles, juegos vigilados, ocultos y búsquedas. Los perfiles inferidos y las credenciales no deben acabar en informes públicos. Las copias anteriores a 6.9 pueden contener claves. Para depurar, usar datos de prueba y revisar los registros antes de compartirlos.
 
 ## 11. Cómo verificar cambios
 

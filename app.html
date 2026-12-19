@@ -94,7 +94,6 @@ select{background:var(--bg);border:1px solid var(--line);color:var(--ink);border
 .meta{font-size:12.5px;color:var(--ink);opacity:.85}
 .wbtn{margin-top:6px;background:transparent;color:var(--acc);border:1px solid var(--acc);padding:3px 10px;font-size:12.5px}
 .swbtn{display:block;margin:6px 0 0 auto;background:transparent;color:#ff8fb1;border:1px solid #ff8fb1;padding:3px 10px;font-size:12.5px}
-.swbtn[disabled]{opacity:.6;cursor:default}
 .wbtn[disabled]{opacity:.6;cursor:default}
 .pager{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px 0}
 .pg{background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:6px 12px}
@@ -166,11 +165,11 @@ details>summary{padding:5px 0}
   <ol style="margin:8px 0 8px 18px;padding:0">
     <li><b>Inicia sesión en Steam</b> en este navegador (store.steampowered.com). No hace falta API key: se detecta tu cuenta sola.</li>
     <li>Escribe un <b>precio máximo</b> y pulsa <b>Buscar ofertas</b>. La primera búsqueda tarda más; después usa datos guardados durante 3 horas.</li>
-    <li>Filtra por <b>etiquetas, tipo, año o valoración</b>, y usa <b>★ Vigilar</b> (aviso de precio) o <b>♡ A mi wishlist</b>.</li>
+    <li>Filtra por <b>etiquetas, tipo, año o valoración</b>, y usa <b>★ Vigilar</b> (aviso de precio) o <b>♡ Gestionar wishlist en Steam</b>. Comprueba la cuenta en la ficha oficial y vuelve a buscar tras cambiar tus deseados.</li>
   </ol>
   <p class="hint" style="margin-top:0">Si falla con perfil privado, pon públicos los «detalles del juego» en tu perfil de Steam.</p>
   <details><summary>Privacidad y límites</summary>
-    <p class="hint">La extensión lee tu sesión de Steam (cookie de sesión y un token temporal) y guarda en el almacenamiento local del navegador, sin cifrar, tus ajustes y, si la usas, tu API key. Los datos solo se envían a Steam, SteamSpy e IsThereAnyDeal: no hay ningún servidor propio. Usa direcciones internas de Steam que no son oficiales y pueden cambiar sin aviso. Si haces muchas consultas seguidas, Steam puede limitar tu conexión un rato. La copia de ajustes excluye las claves API, pero puede contener identificadores personales.</p>
+    <p class="hint">La extensión lee tu sesión de Steam mediante un token temporal y guarda en el almacenamiento local del navegador, sin cifrar, tus ajustes y, si la usas, tu API key. Los datos solo se envían a Steam, SteamSpy e IsThereAnyDeal: no hay ningún servidor propio. Usa direcciones internas de Steam que no son oficiales y pueden cambiar sin aviso. Si haces muchas consultas seguidas, Steam puede limitar tu conexión un rato. La copia de ajustes excluye las claves API, pero puede contener identificadores personales.</p>
   </details>
   <button id="wok" class="sec" style="margin-top:10px">Entendido</button>
 </div>

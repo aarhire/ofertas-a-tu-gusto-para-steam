@@ -1,5 +1,12 @@
 # Ofertas a tu gusto para Steam
 
+## Seguridad y ajustes en el hito interno 7.5
+
+- Si tu SteamID configurado difiere de la sesión, la extensión omite los datos de tienda de la otra cuenta. Si cambias de cuenta, vacía el identificador anterior y la clave manual para usar la detección automática. Vuelve a buscar.
+- Para cambiar tu wishlist, abre la ficha oficial desde la tarjeta y comprueba la cuenta allí. Repite la búsqueda después de modificar la lista.
+- Los ajustes se sincronizan entre pestañas. Algunos cambios esperan al final de la búsqueda. Si hay un conflicto de perfiles, copia tu borrador antes de recargar. Los votos y la vigilancia locales siguen compartidos en el perfil del navegador.
+- Si falla un guardado, comprueba el espacio disponible, reintenta y vuelve a abrir la extensión para confirmar los cambios. Revisa importes, porcentajes y años si no puedes exportar. Las copias antiguas pueden contener credenciales que se ignoran al importar. Los nombres y demás textos libres se conservan.
+
 Extensión de navegador que ordena las ofertas de Steam según lo que más juegas, hasta el precio máximo que tú indiques. Es una versión de pruebas: algunas funciones usan direcciones internas de Steam que no son oficiales y pueden fallar o cambiar sin aviso.
 
 ## En desarrollo después de 6.9
@@ -153,11 +160,11 @@ Antes de una actualización grande puedes usar **Avisos y copia de seguridad →
 - Ordena ofertas por **afinidad** con tus etiquetas más jugadas, con explicación («Encaja por…», «Se parece a…»).
 - Filtros: etiquetas (incluir y excluir), tipo (indie / AA / AAA, estimado), año, valoración de usuarios, nota de prensa, descuento mínimo, packs.
 - **★ Vigilar**: te avisa con una notificación cuando un juego baja de tu precio.
-- **♡ A mi wishlist de Steam**: añade o quita el juego de tu lista de deseados real.
+- **♡ Gestionar wishlist en Steam** abre la ficha oficial en otra pestaña.
 - **Aviso diario** de ofertas nuevas que encajen contigo, búsquedas guardadas, vista compacta y copia de seguridad de ajustes.
 
 ## Privacidad y límites
-- Lee tu sesión de Steam (la cookie de sesión y un token temporal) para ver tu biblioteca, tu wishlist y añadir juegos a ella.
+- Usa la sesión de Steam mediante un token temporal para leer tu biblioteca y tu wishlist. No necesita acceso directo a las cookies.
 - Tus ajustes y, si la usas, tu API key se guardan en el almacenamiento local del navegador, **sin cifrar**.
 - Los datos solo se envían a Steam, SteamSpy e IsThereAnyDeal. No hay ningún servidor propio.
 - La copia de ajustes puede contener identificadores personales. Las copias anteriores a la 6.9 también pueden contener claves API. Guárdalas en privado. Si reinstalas, vuelve a introducir las claves que necesites.
