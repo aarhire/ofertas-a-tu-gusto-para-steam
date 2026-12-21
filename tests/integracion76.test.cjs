@@ -39,7 +39,8 @@ test('7.6 · el símbolo $ requiere confirmar cada aplicación, país, divisa e 
     const rows = Array.from({ length: 7 }, (_, i) => pending(i + 1));
     rows.push(pending(1, 980), { ...pending(8), bundle: true }, pending('a&cc=es'));
     const before = structuredClone(rows);
-    assert.equal(await lote(rows, region), rows.length - 1);
+    // 8 pendientes confirmables (el pack y el id inválido no cuentan) y 1 confirmado.
+    assert.equal(await lote(rows, region), 7);
     assert.equal(calls.length, 1);
     const [[params, credentials]] = calls;
     assert.equal(credentials, 'omit');
@@ -52,6 +53,21 @@ test('7.6 · el símbolo $ requiere confirmar cada aplicación, país, divisa e 
     assert.equal(rows[0].pendingCents, undefined);
     assert.deepEqual(rows.slice(1), before.slice(1));
   }
+});
+
+test('7.6 · un pack pendiente o un identificador inválido no son importes por confirmar', async () => {
+  const calls = [];
+  const { lote } = worker(async url => {
+    calls.push(url);
+    return { ok: true, json: async () => ({}) };
+  });
+  const rows = [{ id: 'b1', price: null, currency: null, pendingCents: 975, bundle: true },
+    { id: 'a&cc=es', price: null, currency: null, pendingCents: 975 },
+    { id: '2', price: null, currency: null, pendingCents: -1 }];
+  const before = structuredClone(rows);
+  assert.equal(await lote(rows, 'US'), 0);
+  assert.equal(calls.length, 0);
+  assert.deepEqual(rows, before);
 });
 
 test('7.6 · un 429 conserva el lote confirmado y detiene las siguientes peticiones', async () => {

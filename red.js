@@ -67,12 +67,14 @@ const Red = (() => {
 // extrapolar la moneda de la primera oferta al resto de una página.
 const ConfirmarPrecios = (() => {
   async function lote(items, region, signal) {
-    const pending = items.filter(g => g.pendingCents != null);
+    // Los packs y los identificadores inválidos no se pueden confirmar por esta vía.
+    const pending = items.filter(g => g.pendingCents != null && !g.bundle &&
+      /^[1-9]\d*$/.test(String(g.id ?? '')) &&
+      Number.isSafeInteger(g.pendingCents) && g.pendingCents >= 0);
     if (!['US', 'MX'].includes(region)) return pending.length;
     const currency = Ofertas.currencyFor(region);
     const groups = new Map();
     for (const g of pending) {
-      if (g.bundle || !/^[1-9]\d*$/.test(g.id) || !Number.isSafeInteger(g.pendingCents) || g.pendingCents < 0) continue;
       if (!groups.has(g.id)) groups.set(g.id, []);
       groups.get(g.id).push(g);
     }
@@ -101,7 +103,7 @@ const ConfirmarPrecios = (() => {
           delete g.pendingCents;
           const cut = Ofertas.discount({ offN: p.discount_percent });
           g.offN = cut;
-          g.off = cut === null ? '' : '-' + cut + '%';
+          g.off = cut === null || cut === 0 ? '' : '-' + cut + '%';
           g.originalCents = Number.isSafeInteger(p.initial) && p.initial >= p.final ? p.initial : null;
           g.orig = g.originalCents === null ? null : g.originalCents / 100;
           confirmed++;

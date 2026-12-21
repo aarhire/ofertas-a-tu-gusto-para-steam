@@ -1,6 +1,4 @@
-// Las lecturas de sesión necesitan cookies. Red omite credenciales en las consultas públicas.
-const _fetch = window.fetch.bind(window);
-window.fetch = (u, o = {}) => _fetch(u, String(u).includes('steampowered.com') ? Object.assign({ credentials: 'include' }, o) : o);
+// Las lecturas de sesión piden cookies explícitamente; el resto omite credenciales.
 const $ = id => document.getElementById(id);
 function sleep(ms, job) {
   check(job);
@@ -19,7 +17,15 @@ const curSym = () => new Intl.NumberFormat('es-ES', { style: 'currency', currenc
 const setCur = () => { $('cursym').textContent = curSym(); renderWish(); };
 const secs = x => Math.round((x || 0) / 1000) + ' s';
 const num = s => parseFloat(String(s).replace(',', '.'));
-const safeImg = u => /^https:\/\//.test(u || '') ? u : '';
+const safeImg = u => {
+  if (typeof u !== 'string') return '';
+  try {
+    const url = new URL(u);
+    return url.protocol === 'https:' &&
+      (/(^|\.)steamstatic\.com$/i.test(url.hostname) || url.hostname.toLowerCase() === 'store.steampowered.com')
+      ? u : '';
+  } catch { return ''; }
+};
 // Steam mete manejadores inline (onmouseover…) en su HTML; Chrome los bloquea en extensiones, así que se quitan
 const clean = h => String(h || '').replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, '');
 
@@ -101,7 +107,7 @@ function check(job) {
 }
 function request(job) {
   check(job);
-  return job?.signal ? { signal: job.signal } : {};
+  return { credentials: 'omit', ...(job?.signal ? { signal: job.signal } : {}) };
 }
 function startSearch(type) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -330,14 +336,20 @@ async function familyShared(sid, cred, job, owners) {   // biblioteca familiar d
 function parseRows(html) {
   const doc = new DOMParser().parseFromString(clean(html), 'text/html');
   const rows = [...doc.querySelectorAll('a.search_result_row')];
+  let rejected = 0;
   const items = rows.map(a => {
     const bid = a.dataset.dsBundleid;
-    const ids = (a.dataset.dsAppid || '').split(',').filter(Boolean);
+    const tokens = (a.dataset.dsAppid || '').split(',').filter(Boolean);
+    const ids = tokens.filter(id => /^[1-9]\d{0,9}$/.test(id));
     const p = a.querySelector('[data-price-final]');
     const rawPrice = p?.dataset.priceFinal;
-    const money = Ofertas.steamPrice(cc, rawPrice, a.querySelector('.discount_final_price')?.textContent,
+    const label = a.querySelector('.discount_final_price')?.textContent;
+    const money = Ofertas.steamPrice(cc, rawPrice, label,
       [p?.dataset.priceCurrency, p?.dataset.currency, a.dataset.priceCurrency, a.dataset.currency],
       [p?.dataset.country, p?.dataset.cc, p?.dataset.region, a.dataset.country, a.dataset.cc, a.dataset.region]);
+    const rawText = typeof rawPrice === 'string' ? rawPrice.trim() : '';
+    const claimed = (rawText !== '' && rawText !== '—' && rawText !== '-') || /\d/.test(label || '');
+    const invalidPrice = money.price === null && money.pendingCents == null && claimed;
     const discount = p?.dataset.discount;
     const minutes = a.dataset.durationMinutes;
     const rev = (a.querySelector('.search_review_summary')?.dataset.tooltipHtml || '');
@@ -365,17 +377,20 @@ function parseRows(html) {
       it.offN = null;
     }
     it.orig = it.price != null ? (it.offN > 0 && it.offN < 100 ? it.price / (1 - it.offN / 100) : it.price) : null;
-    if (bid) return Object.assign(it, {
-      id: 'b' + bid, bundle: true, apps: ids, url: `https://store.steampowered.com/bundle/${bid}`,
-      img: a.querySelector('.search_capsule img')?.getAttribute('src') || a.querySelector('img')?.getAttribute('src') || '', badge: ids.length ? `Pack de ${ids.length} juegos` : 'Pack'
-    });
-    if (ids.length !== 1) return null;
+    if (bid) {
+      if (invalidPrice) rejected++;
+      return Object.assign(it, {
+        id: 'b' + bid, bundle: true, apps: ids, url: `https://store.steampowered.com/bundle/${bid}`,
+        img: a.querySelector('.search_capsule img')?.getAttribute('src') || a.querySelector('img')?.getAttribute('src') || '', badge: ids.length ? `Pack de ${ids.length} juegos` : 'Pack'
+      });
+    }
+    if (ids.length !== 1 || ids.length !== tokens.length) return null;
+    if (invalidPrice) rejected++;
     return Object.assign(it, {
       id: ids[0], url: `https://store.steampowered.com/app/${ids[0]}`,
       img: a.querySelector('.search_capsule img')?.getAttribute('src') || `https://cdn.cloudflare.steamstatic.com/steam/apps/${ids[0]}/header.jpg`
     });
   }).filter(Boolean);
-  const rejected = items.filter(item => item.price === null && item.pendingCents == null).length;
   return { items, count: rows.length, rejected };
 }
 
@@ -1957,7 +1972,17 @@ async function findCommon() {
 }
 
 /* ---------- lista de vigilancia ---------- */
+function normalizeWish(list) {
+  return (Array.isArray(list) ? list : []).filter(w => w && typeof w === 'object' &&
+    typeof w.id === 'string' && /^[1-9]\d*$/.test(w.id) &&
+    Number.isFinite(w.target) && w.target > 0 && w.target <= 1e9 &&
+    Math.round(w.target * 100) / 100 === w.target &&
+    Object.hasOwn(REGIONS, w.cc || cc)).map(w => ({
+      ...w, name: typeof w.name === 'string' ? w.name : 'Juego ' + w.id, cc: w.cc || cc
+    }));
+}
 function renderWish() {
+  wish = normalizeWish(wish);
   const active = document.activeElement;
   const focusKey = $('wish').contains?.(active) && active?.dataset?.focus;
   $('wish').innerHTML = wish.length ? wish.map(w => {
@@ -1982,10 +2007,17 @@ function renderWish() {
 async function refreshWish() {
   try {
     const result = await chrome.runtime.sendMessage({ type: 'check' });
-    if (result?.prices) wishPrices = result.prices;
-    $('wishStatus').textContent = result?.error || result?.warning || '';
+    if (result?.prices) {
+      wishPrices = result.prices;
+      $('wishStatus').textContent = result.error || result.warning || '';
+    } else {
+      wishPrices = {};
+      $('wishStatus').textContent = result?.error || result?.warning ||
+        'No se pudo actualizar la vigilancia. Los precios pueden no estar actualizados.';
+    }
   } catch {
-    $('wishStatus').textContent = 'No se pudo actualizar la vigilancia. Los precios anteriores pueden haber cambiado.';
+    wishPrices = {};
+    $('wishStatus').textContent = 'No se pudo actualizar la vigilancia. Los precios pueden no estar actualizados.';
   }
   renderWish();
 }
@@ -2034,7 +2066,7 @@ async function diag() {
   for (const [name, u] of tests) {
     status('Diagnóstico… ' + name);
     try {
-      const r = await fetch(u), t = await r.text();
+      const r = await fetch(u, { credentials: 'omit' }), t = await r.text();
       out.push(`${name}: ${r.status === 403 || denied(t) ? 'DENEGADO' : r.ok ? 'OK' : 'error ' + r.status}`);
     } catch (e) { out.push(`${name}: sin respuesta`); }
     await sleep(500);
@@ -2064,15 +2096,15 @@ async function copyReport() {
   catch (e) { status('No se pudo copiar el informe.'); }
 }
 
-function watchTarget() {
+function watchTarget(prefix = 'No se guardó la vigilancia.') {
   const { limit, error } = readBudget();
   if (!error) return limit;
-  status('No se guardó la vigilancia. ' + error);
+  status(prefix + ' ' + error);
   return null;
 }
 
 async function importWishlist() {
-  const region = cc, target = watchTarget();
+  const region = cc, target = watchTarget('No se importó la wishlist.');
   if (target === null) return;
   setBusy(true);
   try {
@@ -2242,7 +2274,7 @@ function readBackup(data) {
   $('wishfirst').checked = !!s.wishfirst; $('packs').checked = s.packs !== false;
   const al = s.alert || {}; $('alertOn').checked = !!al.on; $('alertAff').value = al.aff || 80;
   saved = s.saved || []; renderSaved();
-  wish = (s.wish || []).map(w => ({ ...w, cc: w.cc || cc }));
+  wish = normalizeWish(s.wish);
   meta = s.meta || {}; excl = s.excl || []; hidden = new Set(s.hidden || []);
   function applySettings(changes) {
     const value = k => changes[k]?.newValue;
@@ -2268,7 +2300,7 @@ function readBackup(data) {
     }
     if (changes.saved) { saved = value('saved') || []; renderSaved(); }
     if (changes.wish) {
-      wish = (value('wish') || []).map(w => ({ ...w, cc: w.cc || cc }));
+      wish = normalizeWish(value('wish'));
       renderWish();
     }
     if (changes.hidden) hidden = new Set(value('hidden') || []);
@@ -2297,7 +2329,7 @@ function readBackup(data) {
     job.applyChanges = () => applySettings(job.pendingSettings);
   });
   if (s.wish?.some(w => !w.cc)) {
-    wish = await updateSetting('wish', [], list => list.map(w => ({ ...w, cc: w.cc || cc })));
+    wish = normalizeWish(await updateSetting('wish', [], list => normalizeWish(list)));
   }
   renderWish(); refreshWish();
   setCur();

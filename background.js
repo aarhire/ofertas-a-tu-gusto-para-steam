@@ -38,19 +38,28 @@ function checkOnce(name, task) {
   if (running.has(name)) return running.get(name);
   const marker = name + 'Running';
   const promise = (async () => {
-    await chrome.storage.local.set({ [marker]: true });
-    const result = await task();
-    const state = { [marker]: false };
-    if (!result.error && !result.partial && !result.skipped) {
-      state[name + 'CheckedAt'] = Date.now();
-      // Una consulta manual o de arranque no debe reiniciar el intervalo periódico.
-      const alarm = await chrome.alarms.get?.(name);
-      if (alarm?.scheduledTime) state[name + 'NextDue'] = alarm.scheduledTime;
+    let marked = false;
+    try {
+      await chrome.storage.local.set({ [marker]: true });
+      marked = true;
+      const result = await task();
+      const state = { [marker]: false };
+      if (!result.error && !result.partial && !result.skipped) {
+        state[name + 'CheckedAt'] = Date.now();
+        // Una consulta manual o de arranque no debe reiniciar el intervalo periódico.
+        const alarm = await chrome.alarms.get?.(name);
+        if (alarm?.scheduledTime) state[name + 'NextDue'] = alarm.scheduledTime;
+      }
+      await chrome.storage.local.set(state);
+      marked = false;
+      return result;
+    } catch {
+      if (marked) {
+        try { await chrome.storage.local.set({ [marker]: false }); } catch {}
+      }
+      return { error: 'No se pudo completar o guardar la comprobación.' };
     }
-    await chrome.storage.local.set(state);
-    return result;
-  })().catch(() => ({ error: 'No se pudo completar o guardar la comprobación.' }))
-    .finally(() => running.delete(name));
+  })().finally(() => running.delete(name));
   running.set(name, promise);
   return promise;
 }
@@ -98,9 +107,11 @@ async function runWish() {
     const ids = valid.filter(w => (w.cc || cc) === region).map(w => w.id);
     if (!await fetchPrices(ids, region, prices, warnings)) break;
   }
+  let cleaned = false;
   for (const id of Object.keys(notified)) {
-    if (!wish.some(w => w.id === id)) delete notified[id];
+    if (!wish.some(w => w.id === id)) { delete notified[id]; cleaned = true; }
   }
+  if (cleaned) await chrome.storage.local.set({ notified });
   const latest = await chrome.storage.local.get(['wish', 'cc']);
   for (const w of valid) {
     const p = prices[w.id];
@@ -110,7 +121,10 @@ async function runWish() {
       (item.cc || latest.cc || 'ES') === region)) continue;
     const last = notified[w.id];
     if (p.price > w.target) {
-      delete notified[w.id];
+      if (notified[w.id] !== undefined) {
+        delete notified[w.id];
+        await chrome.storage.local.set({ notified });
+      }
       continue;
     }
     if (last === p.price || (last?.cc === region && last.price <= p.price)) continue;
@@ -170,14 +184,20 @@ function parseRows(html, cc, idsOnly = false) {
     rows.rawCount++;
     if (ch.includes("data-ds-bundleid")) continue;
     const id = (ch.match(/data-ds-appid="(\d+)"/) || [])[1];
-    const pr = (ch.match(/data-price-final="(\d+)"/) || [])[1];
+    const pr = (ch.match(/data-price-final="([^"]*)"/) || [])[1];
     if (!id) continue;
     if (idsOnly) { rows.push({ id }); continue; }
     const label = ch.match(/class="[^"]*\bdiscount_final_price\b[^"]*"[^>]*>([^<]*)/i)?.[1];
+    const text = label?.replace(/&nbsp;/g, ' ') || '';
     const codes = [...ch.matchAll(/data-(?:price-)?currency="([^"]*)"/gi)].map(m => m[1]);
     const countries = [...ch.matchAll(/data-(?:country|cc|region)="([^"]*)"/gi)].map(m => m[1]);
-    const money = Ofertas.steamPrice(cc, pr, label?.replace(/&nbsp;/g, ' '), codes, countries);
-    if (money.price === null && money.pendingCents == null) { rows.rejected++; continue; }
+    const money = Ofertas.steamPrice(cc, pr, text, codes, countries);
+    const rawText = typeof pr === 'string' ? pr.trim() : '';
+    const claimed = (rawText !== '' && rawText !== '—' && rawText !== '-') || /\d/.test(text);
+    if (money.price === null && money.pendingCents == null) {
+      if (claimed) rows.rejected++;
+      continue;
+    }
     const name = decode((ch.match(/class="title">([^<]*)</) || [])[1] || id);
     const rv = (ch.match(/search_review_summary[^>]*data-tooltip-html="([^"]*)"/) || [])[1] || "";
     const pc = (rv.match(/(\d{1,3})\s*%/) || [])[1];
@@ -197,6 +217,10 @@ async function fetchRows(u, cc, idsOnly = false) {
 }
 async function pages(base, extra, cc) {
   const out = new Map();
+  const note = message => {
+    if (!message || out.warning?.includes(message)) return;
+    out.warning = out.warning ? out.warning + ' ' + message : message;
+  };
   let start = 0, total = null;
   while (start < 4000) {
     let r;
@@ -204,22 +228,22 @@ async function pages(base, extra, cc) {
       r = await fetchRows(`https://store.steampowered.com/search/results/?query&start=${start}&count=200${base}${extra}`, cc, extra.includes('&tags='));
     } catch (e) {
       if (!start) throw e;
-      out.warning = e.message;
+      note(e.message);
       break;
     }
     if (!start) total = r.total;
-    if (r.warning) out.warning = r.warning;
-    if (r.total === null || r.total !== total) out.warning ||= 'Steam no confirmó el total del catálogo.';
+    if (r.warning) note(r.warning);
+    if (r.total === null || r.total !== total) note('Steam no confirmó el total del catálogo.');
     const before = out.size;
     r.rows.forEach(x => out.set(x.id, x));
     start += r.count;
     if (r.rows.length && out.size === before) {
-      out.warning ||= 'Steam repitió una página del catálogo.';
+      note('Steam repitió una página del catálogo.');
       break;
     }
     if (total !== null && start >= total) break;
     if (!r.count || start >= 4000) {
-      out.warning ||= 'No se pudo revisar todo el catálogo.';
+      note('No se pudo revisar todo el catálogo.');
       break;
     }
     await sleep(300);

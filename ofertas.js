@@ -23,6 +23,8 @@ const Ofertas = (() => {
     const explicit = sign => (symbols[sign] || sign) === currency;
     return (declared || signs.some(explicit)) && signs.every(s => ambiguous(s) || explicit(s));
   }
+  const freePrice = label => /^(?:gratis|gratuit[oa]?|free(?: to play)?|kostenlos|gr[aá]tis|f2p)$/i
+    .test(String(label || '').trim().replace(/\s+/g, ' '));
 
   // Solo el importe en céntimos de la fila. El país solicitado no prueba la divisa.
   function steamPrice(region, raw, label, codes = [], countries = []) {
@@ -39,6 +41,9 @@ const Ofertas = (() => {
       const amount = String(label).replace(/^[^\d]+|[^\d]+$/g, '').trim();
       if (originalCents(null, amount, currency) !== +raw) return invalid;
     }
+    const compatible = signs.every(s => (s === '$' && ['USD', 'MXN'].includes(currency)) || (symbols[s] || s) === currency);
+    if (+raw === 0 && (freePrice(label) || !signs.length || compatible))
+      return { price: 0, currency };
     if (!declared.length && signs.length === 1 && signs[0] === '$' && ['USD', 'MXN'].includes(currency))
       return { ...invalid, pendingCents: +raw };
     if (!matchesCurrency(label, currency, declared.length > 0)) return invalid;

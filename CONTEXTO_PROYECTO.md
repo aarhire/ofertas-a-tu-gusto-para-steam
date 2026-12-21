@@ -152,6 +152,7 @@ La vigilancia evita repetir el mismo precio o avisar por una subida dentro del l
 | `app.js` | Coordinación de la interfaz y las peticiones. Empezar por `run`, `buildContext`, `loadDeals`, `manual`, `findCommon`, `view`, `loadLows`, `renderBudget` y `readBackup`. |
 | `gustos.js` | Muestreo, aprendizaje por etiquetas, votos y puntuación. El motor se comparte entre la interfaz y los avisos. |
 | `ofertas.js` | Evaluación del precio, descuento, mínimo histórico, divisas y recomendación. |
+| `red.js` | Consultas públicas de Steam con credenciales omitidas, tiempo máximo, reintentos limitados y confirmación de dólares por aplicación. |
 | `optimizador.js` | Selección de juegos por presupuesto y criterio. |
 | `filtros.js` | Normalización de características y comprobación de coincidencias. |
 | `background.js` | Apertura de la pestaña, alarmas, notificaciones, vigilancia y aviso diario. |
@@ -159,7 +160,7 @@ La vigilancia evita repetir el mismo precio o avisar por una subida dentro del l
 | `LEEME.md`, `PRUEBAS.md` | Guía funcional y comprobaciones manuales. |
 | `tests/*.test.cjs` | Pruebas con el ejecutor integrado de Node.js. Hay pruebas por hito, de regresión, votos, combinaciones y optimización. |
 
-El navegador carga `gustos.js`, `ofertas.js`, `optimizador.js`, `filtros.js` y finalmente `app.js`. Antes de modificar módulos compartidos comprueba su uso tanto en la página como en el servicio de fondo y en los entornos simulados de las pruebas. No se necesita un servidor de desarrollo ni compilación para cargar la carpeta.
+El navegador carga `gustos.js`, `ofertas.js`, `red.js`, `optimizador.js`, `filtros.js` y finalmente `app.js`. Antes de modificar módulos compartidos comprueba su uso tanto en la página como en el servicio de fondo y en los entornos simulados de las pruebas. No se necesita un servidor de desarrollo ni compilación para cargar la carpeta.
 
 **Servicios externos.** Steam Store aporta sesión, catálogo, descuentos y lectura de la wishlist. La API de Steam aporta información de cuenta y biblioteca, según permisos y visibilidad. SteamSpy sirve de respaldo para etiquetas. IsThereAnyDeal aporta el historial opcional. Algunas consultas dependen de rutas internas y del HTML de Steam. Cambios del proveedor, límites de peticiones o datos incompletos pueden provocar fallos aun cuando todas las pruebas locales pasen.
 

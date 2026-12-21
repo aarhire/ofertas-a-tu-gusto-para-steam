@@ -1,5 +1,14 @@
 # Lista de pruebas para testers
 
+## Revisión de 7.6
+
+- [ ] En EE. UU. o México, con **Incluir packs** activado, una búsqueda no queda marcada como incompleta solo por un pack con símbolo `$`; los juegos con precio confirmado sí aprovechan la caché.
+- [ ] Una fila gratuita real («Gratis»/«Free») se trata como precio 0 y no como dato desconocido ni como búsqueda incompleta.
+- [ ] Una fila sin precio o con «—» no provoca el aviso de búsqueda incompleta; una fila con importe o moneda contradictorios sí lo muestra.
+- [ ] Un descuento confirmado del 0 % no aparece como «-0%».
+- [ ] Con el precio máximo vacío o inválido, el mensaje distingue al pulsar **Vigilar** de al pulsar **Importar mi wishlist de Steam**.
+- [ ] Si la vigilancia no recibe respuesta del servicio, la lista no conserva precios anteriores como si siguieran vigentes.
+
 ## Regresión de la versión 6.9
 
 Con Node.js 26, ejecuta `node --test --test-isolation=none tests/regresion.test.cjs` desde la carpeta del proyecto. Las pruebas usan datos simulados. Comprueba también estos casos en el navegador.
