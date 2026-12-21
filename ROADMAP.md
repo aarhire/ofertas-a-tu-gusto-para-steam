@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Los números identifican hitos internos. El manifiesto declara 6.9. La aprobación de la hoja de ruta no autoriza ejecutar todos los hitos.
+Los números identifican hitos internos. El manifiesto declara 7.6. La aprobación de la hoja de ruta no autoriza ejecutar todos los hitos.
 
 | Hito | Estado | Alcance y condición de cierre |
 |---|---|---|

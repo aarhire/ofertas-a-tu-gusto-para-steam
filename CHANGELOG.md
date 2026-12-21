@@ -8,7 +8,7 @@ Estos hitos internos describen el código disponible. No acreditan publicaciones
 - P1-03. Consultas públicas sin credenciales, tiempo máximo por intento, reintento limitado, pausas ante límites del servicio y mensajes de datos incompletos. Se conservan las categorías válidas.
 - P1-04 y P1-06. Recuperación de alarmas y tareas interrumpidas, comprobación de ajustes antes del aviso, límites sin sustitución silenciosa y reintento tras errores de notificación.
 - Revisión independiente de 7.6. Las lecturas públicas omiten cookies y solo la sesión las incluye; los precios gratuitos se distinguen de los desconocidos; los packs y los identificadores inválidos no bloquean la confirmación ni la caché; el descuento cero no se muestra como «-0%»; las marcas de comprobación se liberan al fallar; los avisos parciales se acumulan y las retiradas de vigilancia se persisten; la interfaz valida imágenes, identificadores y estados corruptos de vigilancia.
-- Sin cambios en pesos, objetivos de optimización, permisos ni versión del manifiesto respecto a v7.5.
+- La versión del manifiesto pasa de 6.9 a 7.6 con autorización del propietario; sin cambios en pesos, objetivos de optimización ni permisos respecto a v7.5.
 
 ## 7.5 · Seguridad e integridad
 

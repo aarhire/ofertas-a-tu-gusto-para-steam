@@ -2,7 +2,7 @@
 
 ## Estado de 7.6 en revisión
 
-La PR #1 se integró en main y v7.5 apunta a 436ec8a. La rama feature/7.6-precios-notificaciones se basa en esa etiqueta. Mantener el manifiesto en 6.9 y esperar aprobación antes de fusionar o empezar 7.7. Las secciones históricas inferiores describen estados anteriores.
+La PR #1 se integró en main y v7.5 apunta a 436ec8a. La rama feature/7.6-precios-notificaciones se basa en esa etiqueta. El manifiesto declara 7.6 desde el 21 de diciembre de 2026; esperar aprobación antes de fusionar o empezar 7.7. Las secciones históricas inferiores describen estados anteriores.
 
 Ofertas.steamPrice contrasta céntimos, etiqueta, región y moneda. Si queda pendingCents, ConfirmarPrecios.lote exige coincidencia por aplicación mediante price_overview. La caché dc requiere pricesVerified. Red.catalog y Red.json distinguen errores de transporte y datos no válidos. Una consulta parcial puede mostrar resultados válidos sin sustituir el conjunto completo de la categoría afectada.
 
@@ -12,7 +12,7 @@ En background.js, ensureAlarms comprueba las alarmas wish y daily. checkOnce com
 
 La referencia v7.4-baseline conserva el origen. En el cierre de 7.5 se sustituyó el POST por steamWishLink, un enlace a la ficha oficial. authInfo y sessionData mantienen la lectura verificada para personalizar, identificar deseados e importar a vigilancia. No hay acceso directo a cookies. Los cambios hechos en Steam se leen al repetir la búsqueda. updateSetting coordina listas con Web Locks, applySettings sincroniza pestañas y readBackup valida copias.
 
-El propietario confirmó el reconocimiento de cuenta, el comportamiento sin sesión y la persistencia con importación y exportación. Consulta PRUEBAS_MANUALES.md para las migraciones y las pruebas de navegador. El alcance autorizado incluye 7.6, sin fusión de su PR ni cambios de versión o desarrollo de 7.7.
+El propietario confirmó el reconocimiento de cuenta, el comportamiento sin sesión y la persistencia con importación y exportación. Consulta PRUEBAS_MANUALES.md para las migraciones y las pruebas de navegador. El alcance autorizado incluye 7.6; la versión del manifiesto se actualizó a 7.6 con autorización del propietario, sin fusión de su PR ni desarrollo de 7.7.
 
 La nueva serie de tests/matematicas.test.cjs usa semilla 7501 y 500 catálogos de nueve juegos. Se desconoce la semilla de la comprobación puntual anterior. Consulta AGENTS.md, README.md, CHANGELOG.md, ROADMAP.md y PRUEBAS_MANUALES.md. La descripción histórica siguiente sirve como referencia de 7.4.
 
@@ -34,7 +34,7 @@ Localiza la raíz que contiene `manifest.json`, `app.html` y `app.js`. Para cont
 
 | Hito | Alcance que ya existe en el código |
 |---|---|
-| 6.9 | Correcciones de caché, presupuestos decimales, avisos por país, privacidad de copias e inicio de pruebas automáticas. Es la versión declarada en el manifiesto. |
+| 6.9 | Correcciones de caché, presupuestos decimales, avisos por país, privacidad de copias e inicio de pruebas automáticas. Versión declarada antes de 7.6. |
 | 7.0 | Motor de afinidad, historial, actividad reciente, deseados, votos reversibles y explicaciones. |
 | 7.1 | Navegación, tres vistas, perfiles editables, resultados progresivos, cancelación y controles de teclado. |
 | 7.2 | Calidad del precio, recomendación combinada, mínimos históricos por región y tratamiento de datos ausentes. |
@@ -42,7 +42,7 @@ Localiza la raíz que contiene `manifest.json`, `app.html` y `app.js`. Para cont
 | 7.4 | Filtros de características, datos desconocidos y búsqueda de juegos en común. |
 | 8.0 | Objetivo pendiente de estabilización, revisión independiente, pruebas reales y preparación del paquete. |
 
-Los números 7.0 a 7.4 identifican hitos de trabajo. No hay que interpretar la tabla como un historial de versiones publicadas. El 18 de diciembre pasaron 109 pruebas locales, sin fallos ni omisiones. La suite combina pruebas de lógica con integraciones simuladas. Queda por demostrar el comportamiento de la extensión instalada, de las cuentas, de los servicios reales y de las notificaciones. No hay evidencia suficiente para declarar lista la 8.0.
+Los números 7.0 a 7.6 identifican hitos de trabajo. No hay que interpretar la tabla como un historial de versiones publicadas. El 18 de diciembre pasaron 109 pruebas locales, sin fallos ni omisiones. La suite combina pruebas de lógica con integraciones simuladas. Queda por demostrar el comportamiento de la extensión instalada, de las cuentas, de los servicios reales y de las notificaciones. No hay evidencia suficiente para declarar lista la 8.0.
 
 ## 3. Cómo probarla por primera vez
 
@@ -217,4 +217,4 @@ Se han comentado gráficas de evolución de precios, descubrimiento de juegos po
 
 ## 14. Mensaje de arranque para el siguiente chat
 
-> Estoy desarrollando **Ofertas a tu gusto para Steam**, una extensión de Chromium en español. Usa este documento como contexto y contrástalo con la carpeta de código actual. Mi prioridad es que el usuario pueda decidir qué comprar según sus gustos y presupuesto, con precios fiables y recomendaciones explicables. El manifiesto sigue en 6.9 y hay funciones de los hitos 7.0 a 7.4 en desarrollo. Quiero preparar una 8.0 estable. Empieza por comprobar el estado de los archivos y ejecutar las pruebas. Identifica qué puntos necesitan validación real y prioriza problemas reproducibles de precios, datos, funcionamiento y experiencia de uso. Conserva el trabajo actual, los ajustes de los usuarios y la arquitectura local. Distingue siempre entre lo implementado, lo verificado con simulaciones y lo probado en un navegador real. Si no tienes acceso a los archivos, pídeme la carpeta actual o una copia sin credenciales. No presupongas que el ZIP antiguo contiene las últimas funciones.
+> Estoy desarrollando **Ofertas a tu gusto para Steam**, una extensión de Chromium en español. Usa este documento como contexto y contrástalo con la carpeta de código actual. Mi prioridad es que el usuario pueda decidir qué comprar según sus gustos y presupuesto, con precios fiables y recomendaciones explicables. El manifiesto declara 7.6 y hay funciones de los hitos 7.0 a 7.6 en desarrollo. Quiero preparar una 8.0 estable. Empieza por comprobar el estado de los archivos y ejecutar las pruebas. Identifica qué puntos necesitan validación real y prioriza problemas reproducibles de precios, datos, funcionamiento y experiencia de uso. Conserva el trabajo actual, los ajustes de los usuarios y la arquitectura local. Distingue siempre entre lo implementado, lo verificado con simulaciones y lo probado en un navegador real. Si no tienes acceso a los archivos, pídeme la carpeta actual o una copia sin credenciales. No presupongas que el ZIP antiguo contiene las últimas funciones.
