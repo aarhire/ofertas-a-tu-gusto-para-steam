@@ -27,6 +27,12 @@ Get-ChildItem -File -Filter *.js | ForEach-Object {
 
 Reproduce cada defecto, añade regresiones deterministas y ejecuta la suite antes y después. No rebajes las pruebas. Registra por separado simulaciones, inspección y verificaciones reales en PRUEBAS_MANUALES.md. Revisa también PRUEBAS.md y LEEME.md.
 
+## Automatización local
+
+- `.commandcode/settings.json` enlaza hooks: estado de Git al iniciar, bloqueo de comandos destructivos y verificación automática al terminar si cambian JS o pruebas.
+- `.commandcode/agents/` define los revisores `seguridad-revisor`, `calidad-revisor` y el agente de `regresiones`.
+- Los skills `/verificar` y `/preparar-pr` resumen las comprobaciones y la revisión previa a una PR.
+
 ## Seguridad y revisión
 
 Usa datos ficticios. Evita credenciales, cookies, bibliotecas reales, rutas personales y copias privadas en Git, mensajes y registros. No escribas en cuentas reales sin autorización específica. Revisa archivos preparados e historial antes de enviar a un remoto privado verificado.
