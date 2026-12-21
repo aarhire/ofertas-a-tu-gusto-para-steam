@@ -132,6 +132,7 @@ details>summary{padding:5px 0}
 #budgetResult strong{color:var(--acc)}
 #budgetResult ul{padding-left:20px;margin:8px 0}
 #budgetResult li{margin-block:5px}
+#budgetResult .compare{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 #loader{padding:12px 0}
 #previewNote{color:var(--acc)}
 .section{margin:20px 0 28px}
@@ -338,7 +339,7 @@ details>summary{padding:5px 0}
       </select>
     </label>
     <p class="hint" id="budgetHint"></p>
-    <p class="hint">El precio máximo es el presupuesto total. Se usan todas las páginas filtradas y se excluyen packs, repetidos y juegos que ya tienes. En caso de empate, gana el menor gasto.</p>
+    <p class="hint">El precio máximo es el presupuesto total. Se usan todas las páginas filtradas y se excluyen packs, repetidos y juegos que ya tienes. En caso de empate, gana el menor gasto. También se compara la combinación con la mejor opción individual.</p>
     <div id="budgetResult" role="status" aria-live="polite"></div>
     <nav id="budgetPages" class="pager" aria-label="Páginas de la combinación" hidden>
       <button id="budgetPrev" class="sec">Anterior</button>
@@ -370,7 +371,7 @@ details>summary{padding:5px 0}
     <button id="diag" class="sec" title="Comprueba si Steam te deja acceder">Diagnóstico</button>
     <input type="file" id="impfile" accept="application/json" hidden>
   </div>
-  <p class="hint">Guarda tus filtros, vigilancia, ocultos y búsquedas. Las claves API quedan fuera de la copia. Si reinstalas, vuelve a introducirlas.</p>
+  <p class="hint">Guarda tus filtros, vigilancia, ocultos, búsquedas y SteamID64 configurados. Las claves API quedan fuera de la copia. Trata el archivo como privado. Si reinstalas, vuelve a introducirlas.</p>
 </details></div>
 <div class="panel" id="wishpanel" tabindex="-1">
   <details open><summary>Lista de vigilancia de precios</summary>

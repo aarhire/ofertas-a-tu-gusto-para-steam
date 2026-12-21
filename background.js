@@ -185,6 +185,7 @@ function parseRows(html, cc, idsOnly = false) {
     if (ch.includes("data-ds-bundleid")) continue;
     const id = (ch.match(/data-ds-appid="(\d+)"/) || [])[1];
     const pr = (ch.match(/data-price-final="([^"]*)"/) || [])[1];
+    const duration = (ch.match(/data-duration-minutes="([^"]*)"/) || [])[1];
     if (!id) continue;
     if (idsOnly) { rows.push({ id }); continue; }
     const label = ch.match(/class="[^"]*\bdiscount_final_price\b[^"]*"[^>]*>([^<]*)/i)?.[1];
@@ -201,7 +202,9 @@ function parseRows(html, cc, idsOnly = false) {
     const name = decode((ch.match(/class="title">([^<]*)</) || [])[1] || id);
     const rv = (ch.match(/search_review_summary[^>]*data-tooltip-html="([^"]*)"/) || [])[1] || "";
     const pc = (rv.match(/(\d{1,3})\s*%/) || [])[1];
-    rows.push({ id, name, ...money, pct: pc ? +pc : null });
+    const minutes = /^\d+$/.test(duration || '') && Number.isSafeInteger(+duration) &&
+      +duration > 0 && +duration <= 1e11 ? +duration : null;
+    rows.push({ id, name, ...money, pct: pc ? +pc : null, ...(minutes ? { durationMinutes: minutes } : {}) });
   }
   return rows;
 }

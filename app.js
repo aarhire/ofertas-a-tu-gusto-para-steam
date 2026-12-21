@@ -275,13 +275,16 @@ async function owned(sid, cred, job) {
   return games;
 }
 async function familyOwned(ids, cred, job) {
-  const libraries = [], fails = [];
+  const libraries = [], fails = [], empty = [];
   for (const id of ids) {
     check(job);
-    try { libraries.push(new Set((await owned(id, cred, job)).map(g => String(g.appid)))); }
-    catch (e) { check(job); fails.push(id); }
+    try {
+      const games = await owned(id, cred, job);
+      libraries.push(new Set(games.map(g => String(g.appid))));
+      if (!games.length) empty.push(id);
+    } catch (e) { check(job); fails.push(id); }
   }
-  return { libraries, fails };
+  return { libraries, fails, empty };
 }
 // Con la sesión de Steam abierta en el navegador no hace falta API key: Steam da un token temporal
 async function authInfo(job) {
@@ -316,10 +319,11 @@ async function sessionData(sid, session, job) {
 async function familyShared(sid, cred, job, owners) {   // biblioteca familiar detectada sola
   if (!cred.token) return [];
   try {
-    const g = await getJson(`https://api.steampowered.com/IFamilyGroupsService/GetFamilyGroupForUser/v1/?access_token=${cred.token}&steamid=${sid}`, request(job));
+    const token = encodeURIComponent(cred.token);
+    const g = await getJson(`https://api.steampowered.com/IFamilyGroupsService/GetFamilyGroupForUser/v1/?access_token=${token}&steamid=${encodeURIComponent(sid)}`, request(job));
     const gid = g.response && g.response.family_groupid;
     if (!gid) return [];
-    const s = await getJson(`https://api.steampowered.com/IFamilyGroupsService/GetSharedLibraryApps/v1/?access_token=${cred.token}&family_groupid=${gid}&steamid=${sid}&include_own=true`, request(job));
+    const s = await getJson(`https://api.steampowered.com/IFamilyGroupsService/GetSharedLibraryApps/v1/?access_token=${token}&family_groupid=${encodeURIComponent(gid)}&steamid=${encodeURIComponent(sid)}&include_own=true`, request(job));
     const apps = s.response?.apps || [];
     if (owners) for (const app of apps) {
       if (!Array.isArray(app?.owner_steamids)) continue;
@@ -330,10 +334,14 @@ async function familyShared(sid, cred, job, owners) {   // biblioteca familiar d
       }
     }
     return apps.map(x => String(x.appid));
-  } catch (e) { return []; }
+  } catch (e) {
+    if (job?.signal?.aborted) throw e;
+    return Object.assign([], { failed: true });
+  }
 }
 
 function parseRows(html) {
+  const packLimit = typeof BUNDLE_APPS === 'number' ? BUNDLE_APPS : 5;
   const doc = new DOMParser().parseFromString(clean(html), 'text/html');
   const rows = [...doc.querySelectorAll('a.search_result_row')];
   let rejected = 0;
@@ -358,7 +366,7 @@ function parseRows(html) {
       ...money,
       originalCents: money.currency ? Ofertas.originalCents(p.dataset.priceOriginal,
         a.querySelector('.discount_original_price')?.textContent, money.currency) : null,
-      durationMinutes: /^\d+$/.test(minutes) && Number.isSafeInteger(+minutes) && +minutes > 0 ? +minutes : null,
+      durationMinutes: Filtros.duration(minutes),
       name: a.querySelector('.title')?.textContent.trim() || '',
       off: a.querySelector('.discount_pct')?.textContent.trim() || (/^\d{1,3}$/.test(discount) ? `${discount}%` : ''),
       ...Filtros.reviews(rev),
@@ -381,7 +389,8 @@ function parseRows(html) {
       if (invalidPrice) rejected++;
       return Object.assign(it, {
         id: 'b' + bid, bundle: true, apps: ids, url: `https://store.steampowered.com/bundle/${bid}`,
-        img: a.querySelector('.search_capsule img')?.getAttribute('src') || a.querySelector('img')?.getAttribute('src') || '', badge: ids.length ? `Pack de ${ids.length} juegos` : 'Pack'
+        img: a.querySelector('.search_capsule img')?.getAttribute('src') || a.querySelector('img')?.getAttribute('src') || '',
+        badge: ids.length ? `Pack de ${ids.length} juegos${ids.length > packLimit ? ` · se analizan ${packLimit}` : ''}` : 'Pack'
       });
     }
     if (ids.length !== 1 || ids.length !== tokens.length) return null;
@@ -579,7 +588,8 @@ function setTags(c, tags) {
   c.like = likeOf(c.tagList);
   if (c.features) Filtros.enrich(c, c.features);
 }
-const appIds = c => c.bundle ? c.apps.slice(0, BUNDLE_APPS) : [c.id];
+const packApps = c => Array.isArray(c.apps) ? c.apps.slice(0, BUNDLE_APPS) : [];
+const appIds = c => c.bundle ? packApps(c) : [c.id];
 async function loadItemTags(c, map, allowLookup, job) {
   const parts = [];
   for (const id of appIds(c)) {
@@ -1114,7 +1124,31 @@ function resetBudgetPages() {
   $('budgetPages').hidden = true;
   $('budgetPrev').onclick = $('budgetNext').onclick = null;
 }
-function showCombination({ juegos, totalCentimos, saldoCentimos, valorTotal }, goal) {
+const budgetMetrics = {
+  afinidad: 'afinidad', ahorro: 'ahorro', cantidad: 'juegos', variedad: 'etiquetas',
+  calidad: 'puntos de calidad', duracion: 'duración'
+};
+function budgetDelta(objetivo, diff) {
+  if (objetivo === 'afinidad') {
+    const points = diff * 100;
+    return points.toLocaleString('es-ES', { maximumFractionDigits: Math.abs(points) < 0.01 ? 6 : 2 });
+  }
+  if (objetivo === 'ahorro') return eur(diff / 100);
+  if (objetivo === 'duracion') return durationText(Math.round(diff));
+  return String(Math.round(diff));
+}
+function budgetGain(objetivo, diff) {
+  if (objetivo === 'cantidad') {
+    const n = Math.round(diff);
+    return `${n} juego${n === 1 ? '' : 's'}`;
+  }
+  if (objetivo === 'variedad') {
+    const n = Math.round(diff);
+    return `${n} etiqueta${n === 1 ? '' : 's'}`;
+  }
+  return `${budgetDelta(objetivo, diff)} de ${budgetMetrics[objetivo] || 'valor'}`;
+}
+function showCombination({ juegos, totalCentimos, saldoCentimos, valorTotal }, goal, individual, objetivo) {
   const output = $('budgetResult');
   const totals = `Total ${eur(totalCentimos / 100)} · Saldo ${eur(saldoCentimos / 100)}`;
   if (!juegos.length) {
@@ -1124,6 +1158,32 @@ function showCombination({ juegos, totalCentimos, saldoCentimos, valorTotal }, g
   }
   const count = juegos.length === 1 ? '1 juego' : `${juegos.length} juegos`;
   const summary = goal.total ? `${count} · ${goal.total(valorTotal)}` : count;
+  const goalKey = objetivo || $('budgetGoal').value || 'afinidad';
+  let comparison = '';
+  if (individual) {
+    const metric = budgetMetrics[goalKey] || 'valor';
+    const individualValue = goal.total ? goal.total(individual.valorTotal) :
+      goalKey === 'cantidad' ? '1 juego' :
+      goalKey === 'variedad' ? (goal.detail?.(individual.juego) || '1 etiqueta') : '';
+    const parts = [`Mejor opción individual: <strong>${esc(individual.juego.name)}</strong> · ${eur(individual.totalCentimos / 100)}`];
+    if (individualValue) parts.push(esc(individualValue));
+    parts.push(`Saldo ${eur(individual.saldoCentimos / 100)}`);
+    const diff = valorTotal - individual.valorTotal;
+    const spendDiff = totalCentimos - individual.totalCentimos;
+    let verdict;
+    if (diff > 1e-12) {
+      const spend = spendDiff > 0 ? ` por ${eur(spendDiff / 100)} más` :
+        spendDiff < 0 ? ` y gasta ${eur(-spendDiff / 100)} menos` : ' al mismo gasto';
+      verdict = `La combinación consigue +${budgetGain(goalKey, diff)}${spend}.`;
+    } else if (Math.abs(diff) <= 1e-12) {
+      if (spendDiff < 0) verdict = `Misma ${metric}, pero la combinación gasta ${eur(-spendDiff / 100)} menos.`;
+      else if (spendDiff > 0) verdict = `Misma ${metric}, pero la combinación gasta ${eur(spendDiff / 100)} más.`;
+      else verdict = `Misma ${metric} y el mismo gasto.`;
+    } else {
+      verdict = `La mejor opción individual consigue +${budgetGain(goalKey, -diff)}.`;
+    }
+    comparison = `<div class="compare">${parts.join(' · ')}. ${verdict}</div>`;
+  }
   // Mantener acotado el DOM incluso cuando el presupuesto permite miles de juegos.
   const size = 50;
   let start = 0;
@@ -1136,7 +1196,7 @@ function showCombination({ juegos, totalCentimos, saldoCentimos, valorTotal }, g
       const detail = [goal.detail?.(g), featureWarning(g, filters, now)].filter(Boolean).map(s => ' · ' + esc(s)).join('');
       return `<li><a href="https://store.steampowered.com/app/${esc(g.id)}" target="_blank" rel="noopener noreferrer">${esc(g.name)}</a> · ${eur(g.price)}${detail}</li>`;
     });
-    output.innerHTML = `<strong>${totals}</strong><div>${summary}${range}</div><ul>${rows.join('')}</ul>`;
+    output.innerHTML = `<strong>${totals}</strong><div>${summary}${range}</div><ul>${rows.join('')}</ul>${comparison}`;
     prev.disabled = start === 0;
     next.disabled = end === juegos.length;
   }
@@ -1154,7 +1214,10 @@ function renderBudget(items) {
   if (panel.hidden || !panel.open) { output.textContent = ''; return; }
   const objetivo = $('budgetGoal').value || 'afinidad';
   const goal = budgetGoals[objetivo];
-  $('budgetHint').textContent = goal.hint;
+  const singles = objetivo === 'duracion' ? items.filter(g => !g.bundle) : [];
+  $('budgetHint').textContent = objetivo === 'duracion'
+    ? `${goal.hint} Duración conocida en ${singles.filter(g => Filtros.duration(g.durationMinutes) != null).length} de ${singles.length} juegos filtrados.`
+    : goal.hint;
   const { limit, error } = readBudget();
   if (error) {
     output.textContent = error;
@@ -1166,7 +1229,10 @@ function renderBudget(items) {
   }
   try {
     const rows = objetivo === 'calidad' ? items.map(g => ({ ...g, quality: offerFor(g).quality })) : items;
-    showCombination(optimizarPresupuesto(rows, limit, { objetivo, moneda: REGIONS[cc][1] }), goal);
+    const options = { objetivo, moneda: REGIONS[cc][1] };
+    const combination = optimizarPresupuesto(rows, limit, options);
+    const individual = mejorOpcionIndividual(rows, limit, options);
+    showCombination(combination, goal, individual, objetivo);
   } catch (error) {
     output.textContent = error instanceof RangeError ? error.message : 'No se pudo calcular la combinación.';
   }
@@ -1223,7 +1289,7 @@ function findTag(text) {
 // Si la etiqueta no estaba entre las cruzadas, se buscan ahora las ofertas que la tienen
 async function ensureTag(name, job) {
   check(job);
-  if (fullTags || mode !== 'deals' || queriedTags.has(name) || !runM) return;
+  if (mode !== 'deals' || queriedTags.has(name) || !runM) return;
   if (!job) setBusy(true);
   try {
     const ids = await tagIds(job), info = ids[name.toLowerCase()];
@@ -1247,10 +1313,15 @@ async function ensureTag(name, job) {
     const set = new Set(e.ids);
     done.forEach(c => {
       if (c.bundle) {
+        const parts = Array.isArray(c.parts) ? c.parts : [];
+        let changed = false;
         appIds(c).forEach((id, i) => {
-          if (set.has(id) && !c.parts[i].includes(name)) c.parts[i] = [...c.parts[i], name];
+          if (set.has(id) && parts[i] && !parts[i].includes(name)) {
+            parts[i] = [...parts[i], name];
+            changed = true;
+          }
         });
-        if (c.apps.some(id => set.has(id))) setTags(c, [...c.tagList, name]);
+        if (changed) { c.parts = parts; setTags(c, parts.flat()); }
       } else if (set.has(c.id) && !c.tagList.includes(name)) setTags(c, [...c.tagList, name]);
     });
     if (!opts.partial) queriedTags.add(name);
@@ -1510,15 +1581,22 @@ async function buildContext(job) {
   let famMsg = unavailable ? ' No se pudo leer la biblioteca. Revisa la sesión, la clave o la privacidad. Pueden aparecer juegos que ya tienes.' : '';
   if (!cred) famMsg = ' No he podido detectar tu cuenta. Puedes explorar con valoraciones locales. Inicia sesión en Steam y vuelve a buscar para excluir juegos que ya tienes.';
   if (sid && !session) famMsg += ' Sesión sin verificar para esta cuenta. Se han omitido los datos de la tienda. Revisa el SteamID y vuelve a buscar.';
-  if (shared.length) { shared.forEach(id => ownedIds.add(id)); famMsg += ` Biblioteca familiar detectada (${shared.length} juegos).`; }
+  const sharedIds = [...new Set((Array.isArray(shared) ? shared : []).map(String))]
+    .filter(id => /^[1-9]\d{0,9}$/.test(id));
+  if (sharedIds.length) { sharedIds.forEach(id => ownedIds.add(id)); famMsg += ` Biblioteca familiar detectada (${sharedIds.length} juegos).`; }
+  else if (shared?.failed) famMsg += ' No se pudo consultar la biblioteca familiar automática.';
   let others = owners ? [...owners.values()] : [];
+  let familyFails = 0, familyEmpty = 0;
   if (cred && fam.length && !(compare && unavailable)) {
     status('Leyendo bibliotecas de tu familia…');
     const f = await familyOwned(fam, cred, job);
     check(job);
     others = f.libraries;
     for (const library of others) library.forEach(id => ownedIds.add(id));
-    if (f.fails.length) famMsg += ` No se pudo leer ${f.fails.length} de ${fam.length} perfiles familiares (¿privados?).`;
+    familyFails = f.fails.length;
+    familyEmpty = f.empty?.length || 0;
+    if (familyFails) famMsg += ` No se pudo leer ${familyFails} de ${fam.length} perfiles familiares (¿privados?).`;
+    if (familyEmpty) famMsg += ` ${familyEmpty} de ${fam.length} bibliotecas familiares están vacías.`;
   }
   // La unión usada para ocultar juegos incluye préstamos y datos de sesión.
   // Solo GetOwnedGames de la cuenta seleccionada acredita propiedad para comparar.
@@ -1528,10 +1606,15 @@ async function buildContext(job) {
       job.comparison = 'No se pudo confirmar tu biblioteca. Revisa la sesión o la privacidad.';
       famMsg = '';
     }
+    else if (!lib.length) job.comparison = 'Tu biblioteca está vacía. Añade juegos o revisa la privacidad.';
     else if (!others.length) job.comparison = 'Sin otras bibliotecas accesibles. Añade SteamID64 distintos del tuyo y revisa la privacidad.';
-    else job.comparison = owners
-      ? `Otros propietarios identificados en las copias compartidas de la familia · ${others.length}.`
-      : `Bibliotecas accesibles · ${others.length} de ${fam.length} solicitadas.`;
+    else {
+      job.comparison = owners
+        ? `Otros propietarios identificados en las copias compartidas de la familia · ${others.length}.`
+        : `Bibliotecas accesibles · ${others.length} de ${fam.length} solicitadas.`;
+      if (!owners && (familyFails || familyEmpty))
+        job.comparison += ' Comparación parcial: hay bibliotecas familiares no disponibles o vacías.';
+    }
   }
   const wishIds = new Set(ud.wish.filter(id => /^\d+$/.test(id)));
   const sample = Gustos.sample(lib, wishIds);
@@ -1606,12 +1689,12 @@ async function bulkTags(ids, onProgress, job, details) {
 }
 
 // Si faltan resultados, cruzar las etiquetas del perfil, las valoraciones y las exclusiones.
-async function tagMembership(max, map, queries, job) {
+async function tagMembership(max, map, queries, job, exclusions = excl) {
   const ids = await tagIds(job), m = Math.ceil(max), now = Date.now();
   const tm = { ...(job?.staged.tm || (await store.get('tm')).tm || {}) };
   check(job);
   Object.keys(tm).forEach(k => { if (now - tm[k].t > CACHE_MS) delete tm[k]; });
-  const names = [...new Set([...queries, ...excl])].filter(n => ids[n.toLowerCase()]?.id);
+  const names = [...new Set([...queries, ...exclusions])].filter(n => ids[n.toLowerCase()]?.id);
   let k = 0, failed = 0;
   const used = [];
   TP = { done: 0, planned: names.length * 2 };   // estimación inicial: ~2 páginas por etiqueta
@@ -1783,9 +1866,9 @@ async function run(refresh = false, savedSearch = null) {
     singles.forEach(c => { c.hasBulkTags = !!map[c.id]?.length; });
     fullTags = complete;
     queriedTags = new Set();
-    let coverage = fullTags ? ' Etiquetas completas de cada juego.' :
+    let coverage = fullTags ? ' Etiquetas principales de cada juego (hasta 20).' :
       ` Etiquetas por lote para ${covered} de ${requested.length} juegos.`;
-    if (!fullTags && (needsFallback || excl.length)) {
+    if (needsFallback || excl.length) {
       status('Cruzando tus etiquetas con las ofertas…');
       const fallback = {};
       try {
@@ -1992,7 +2075,7 @@ function renderWish() {
     return `<div class="wrow${hit ? ' hit' : ''}">
       <img src="${esc(safeImg(w.img))}" data-id="${esc(w.id)}" alt="">
       <div><a class="name" data-focus="name-${esc(w.id)}" href="https://store.steampowered.com/app/${esc(w.id)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><b>${esc(w.name)}</b></a>
-        <div class="cur">${p ? `Precio consultado: ${new Intl.NumberFormat("es-ES", { style: "currency", currency: REGIONS[w.cc][1] }).format(p.price)}${p.off ? ` (-${p.off}%)` : ''}${hit ? ' · Dentro de tu límite' : ''}` : 'Precio no disponible'}</div></div>
+        <div class="cur">${p ? `Precio consultado: ${new Intl.NumberFormat("es-ES", { style: "currency", currency: REGIONS[w.cc][1] }).format(p.price)}${p.off ? ` (-${esc(p.off)}%)` : ''}${hit ? ' · Dentro de tu límite' : ''}` : 'Precio no disponible'}</div></div>
       <label class="wt">${w.cc} · Avisar si ≤ (${REGIONS[w.cc][1]})<input class="wt-in" data-focus="limit-${esc(w.id)}" aria-label="Límite de ${esc(w.name)} en ${REGIONS[w.cc][1]}" data-id="${esc(w.id)}" value="${esc(String(w.target).replace('.', ','))}" inputmode="decimal"></label>
       <button class="del" data-focus="remove-${esc(w.id)}" aria-label="Quitar ${esc(w.name)} de vigilancia" data-id="${esc(w.id)}">Quitar</button></div>`;
   }).join('') : '<p class="hint">Todavía no vigilas ningún juego.</p>';

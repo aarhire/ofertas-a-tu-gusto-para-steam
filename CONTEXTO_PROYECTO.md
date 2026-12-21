@@ -1,12 +1,10 @@
 # Ofertas a tu gusto para Steam
 
-## Estado de 7.6 en revisión
+## Estado de 7.7 en revisión
 
-La PR #1 se integró en main y v7.5 apunta a 436ec8a. La rama feature/7.6-precios-notificaciones se basa en esa etiqueta. El manifiesto declara 7.6 desde el 21 de diciembre de 2026; esperar aprobación antes de fusionar o empezar 7.7. Las secciones históricas inferiores describen estados anteriores.
+La rama feature/7.7-cobertura-comparacion continúa desde feature/7.6-precios-notificaciones, ya aprobada y publicada. El manifiesto declara 7.7. Se implementan cobertura de etiquetas y packs, bibliotecas parciales, duración compartida y comparación de la mejor opción individual con la combinación. Esperar aprobación antes de fusionar o empezar 7.8. Las secciones históricas inferiores describen estados anteriores.
 
-Ofertas.steamPrice contrasta céntimos, etiqueta, región y moneda. Si queda pendingCents, ConfirmarPrecios.lote exige coincidencia por aplicación mediante price_overview. La caché dc requiere pricesVerified. Red.catalog y Red.json distinguen errores de transporte y datos no válidos. Una consulta parcial puede mostrar resultados válidos sin sustituir el conjunto completo de la categoría afectada.
-
-En background.js, ensureAlarms comprueba las alarmas wish y daily. checkOnce comparte trabajos por categoría y registra interrupciones y éxitos. La vigilancia usa el país del juego y el aviso diario usa la última búsqueda. PRUEBAS_MANUALES.md recoge los límites y los procedimientos reproducibles.
+El hito 7.6 verificó moneda, región e importe en Ofertas.steamPrice, la confirmación de símbolos ambiguos por aplicación con ConfirmarPrecios.lote, la caché regional con pricesVerified, las consultas públicas sin credenciales y la recuperación de alarmas y avisos en background.js. Su versión se declaró 7.6 y después se avanzó a 7.7. PRUEBAS_MANUALES.md recoge los límites y los procedimientos reproducibles.
 
 ## Continuidad del hito 7.5
 

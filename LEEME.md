@@ -1,10 +1,12 @@
 # Ofertas a tu gusto para Steam
 
-## Precios y avisos en 7.6
+## Precios, avisos y presupuesto en 7.7
 
 Escribe un precio positivo con hasta dos decimales antes de vigilar o importar deseados. Si dejas el campo vacío o escribes letras, se avisa del error. Si editas un objetivo y el importe es inválido, se conserva el anterior. Se avisa al alcanzar el objetivo o bajar de él. Si el precio vuelve a superarlo, se reactiva el aviso para la siguiente bajada hasta el límite.
 
 El aviso diario utiliza el país y el máximo de la última búsqueda de ofertas. Repite la búsqueda después de cambiar de país. Si ves «Búsqueda incompleta», algunas páginas o precios quedaron sin verificar. Puedes consultar los datos confirmados y repetir la búsqueda más tarde.
+
+El panel **Combinar ofertas con mi presupuesto** compara la combinación con la mejor opción individual en los seis criterios. Con **Duración** indica cuántos juegos filtrados tienen duración conocida; los packs muestran cuántos juegos se analizan (hasta 5). Las etiquetas seleccionadas o excluidas se consultan aunque el lote inicial no las incluyera, y las bibliotecas familiares vacías o inaccesibles se señalan como comparación parcial.
 
 ## Seguridad y ajustes en el hito interno 7.5
 

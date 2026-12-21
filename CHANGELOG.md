@@ -2,7 +2,15 @@
 
 Estos hitos internos describen el código disponible. No acreditan publicaciones en tiendas.
 
-## 7.6 · Fiabilidad de precios y notificaciones · En revisión
+## 7.7 · Cobertura y comparación de presupuesto · En revisión
+
+- Etiquetas y packs. `ensureTag` consulta la membresía aunque el lote tenga etiquetas y las exclusiones se cruzan siempre. Los packs indican cuántas aplicaciones se analizan (5) y solo reciben etiquetas en las partes analizadas.
+- Bibliotecas parciales. `familyOwned` distingue bibliotecas vacías de fallos; `familyShared` informa de un fallo sin anunciar detección; se cuentan aplicaciones compartidas únicas y la comparación avisa cuando falta alguna biblioteca.
+- Duración. `Filtros.duration` comparte la validación entre interfaz y servicio; el presupuesto de duración indica cuántos juegos filtrados tienen dato conocido.
+- Presupuesto. `mejorOpcionIndividual` aplica las mismas reglas que la combinación; el panel compara ambas alternativas con veredicto y saldo sin recalcular al paginar. El optimizador comparte la normalización entre ambos cálculos.
+- El manifiesto declara 7.7; sin cambios en pesos, permisos ni dominios respecto a 7.6.
+
+## 7.6 · Fiabilidad de precios y notificaciones · Validado
 
 - P1-02 y P1-09. Verificación compartida de moneda, región e importe, confirmación de símbolos ambiguos, caché regional y exclusión de precios incompatibles del presupuesto.
 - P1-03. Consultas públicas sin credenciales, tiempo máximo por intento, reintento limitado, pausas ante límites del servicio y mensajes de datos incompletos. Se conservan las categorías válidas.

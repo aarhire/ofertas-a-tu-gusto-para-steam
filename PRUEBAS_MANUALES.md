@@ -1,6 +1,14 @@
 # Verificaciones del proyecto
 
-## 7.6 en revisión
+## 7.7 en revisión
+
+### Regresiones con datos ficticios
+
+Desde la raíz, en PowerShell con Node 26 y Git en PATH, ejecuta el comando de README.md. Resultado integrado en Node 26.14.0 de 212/212 pruebas superadas y ninguna omitida. Las 190 pruebas previas se conservan; las 22 nuevas cubren cobertura de etiquetas y packs, bibliotecas parciales, duración compartida, comparación de la mejor opción individual con la combinación, escapado y presentación del presupuesto. Se adaptaron dobles de pruebas anteriores para modelar las consultas `&tags=` reales. El manifiesto declara 7.7 y el pie de página muestra la misma versión.
+
+Se ejecutó `node scripts/validar-navegadores.cjs` con Chrome 159.0.8154.108 y Edge 159.0.4402.72: migraciones desde v7.4-baseline (42/42 campos) y desde `steam-ofertas-6.9.zip` (36/36) y enlaces verificados. No se ejecutaron `--avisos`, `--precios` ni una sesión real de Steam. Queda pendiente contrastar en Chrome y Edge: etiquetas fuera de las 20 principales, packs con más de 5 juegos, bibliotecas familiares vacías o privadas, `data-duration-minutes` real y la comparación del presupuesto con las seis estrategias. Las pruebas manuales están en `PRUEBAS.md`.
+
+## Cierre de 7.6
 
 ### Regresiones con datos ficticios
 

@@ -1,5 +1,15 @@
 # Lista de pruebas para testers
 
+## Revisión de 7.7
+
+- [ ] Añade o excluye una etiqueta que no esté entre las primeras 20 de un juego: la consulta debe completarse y el filtro debe aplicarse en todas las ofertas.
+- [ ] Un pack con más de 5 juegos muestra «se analizan 5» y no recibe etiquetas de partes fuera de ese límite.
+- [ ] Si una biblioteca familiar está vacía o un perfil falla, el mensaje lo distingue; la comparación indica que es parcial y no muestra SteamID64.
+- [ ] Si la biblioteca familiar automática falla, no se anuncia como detectada.
+- [ ] Con el objetivo **Duración**, el presupuesto indica «Duración conocida en X de N juegos filtrados» y no cuenta packs.
+- [ ] El panel de presupuesto muestra «Mejor opción individual» y un veredicto frente a la combinación en los seis objetivos; al paginar no cambia el cálculo.
+- [ ] El nombre de la opción individual se muestra escapado y el bloque nuevo no añade enlaces a aplicaciones ajenas.
+
 ## Revisión de 7.6
 
 - [ ] En EE. UU. o México, con **Incluir packs** activado, una búsqueda no queda marcada como incompleta solo por un pack con símbolo `$`; los juegos con precio confirmado sí aprovechan la caché.

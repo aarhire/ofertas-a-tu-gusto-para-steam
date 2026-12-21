@@ -28,7 +28,7 @@ node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cj
 
 app.html y app.js coordinan la interfaz. red.js comparte el transporte del catálogo y la confirmación de precios con background.js, que comprueba vigilancia y avisos. gustos.js, ofertas.js, filtros.js y optimizador.js contienen los motores. tests/ reúne pruebas de lógica e integraciones simuladas.
 
-El manifiesto declara 7.6. El hito interno 7.5 conserva la lectura de deseados y elimina las escrituras sobre la cuenta. Las migraciones desde 6.9 y 7.4 conservaron los datos de prueba. Consulta [cambios](CHANGELOG.md), [hoja de ruta](ROADMAP.md) y [pruebas y límites de la validación](PRUEBAS_MANUALES.md).
+El manifiesto declara 7.7. El hito 7.7 añade cobertura de etiquetas y packs, avisos de bibliotecas parciales, duración compartida y comparación de la mejor opción individual con la combinación. El hito interno 7.5 conserva la lectura de deseados y elimina las escrituras sobre la cuenta. Las migraciones desde 6.9 y 7.4 conservaron los datos de prueba. Consulta [cambios](CHANGELOG.md), [hoja de ruta](ROADMAP.md) y [pruebas y límites de la validación](PRUEBAS_MANUALES.md).
 
 Si Steam cambia de cuenta, revisa el SteamID configurado y repite la búsqueda. No introduzcas secretos en nombres de perfiles o búsquedas. Las copias conservan esos textos.
 

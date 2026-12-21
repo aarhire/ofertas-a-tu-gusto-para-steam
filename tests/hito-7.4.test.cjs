@@ -190,7 +190,13 @@ async function page(initial = {}) {
     calls.push(input);
     return { response: { store_items: input.ids.map(({ appid }) => ({ appid, tagids: [2], ...data.items[appid] })) } };
   };
-  ctx.searchStore = async query => query.includes('category1=998') ? structuredClone(data.rows) : [];
+  ctx.searchStore = async query => {
+    if (!query.includes('category1=998')) return [];
+    const tag = /[?&]tags=(\d+)/.exec(query)?.[1];
+    if (!tag) return structuredClone(data.rows);
+    const wanted = Number(tag);
+    return structuredClone(data.rows.filter(row => (data.items[row.id]?.tagids || [2]).includes(wanted)));
+  };
   const change = async (id, value) => {
     if (typeof value === 'boolean') n[id].checked = value;
     else n[id].value = value;

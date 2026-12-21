@@ -406,3 +406,104 @@ test('7.3 · el panel muestra el límite de recursos y permite recuperarse cambi
   assert.deepEqual(chosen(), ['2']);
   assert.match(n.budgetResult.innerHTML, /Saldo 0,00/);
 });
+
+test('7.7 · el presupuesto de duración indica cuántos juegos filtrados tienen duración conocida', async () => {
+  const { n, select, run } = await page([
+    game(1, 1, { durationMinutes: 45 }),
+    game(2, 1, { durationMinutes: null }),
+    game(3, 1, { durationMinutes: 125 }),
+    game(4, 1, { durationMinutes: 120 }),
+    game(5, 1, { durationMinutes: undefined })
+  ], '10');
+  select('duracion');
+  assert.match(n.budgetHint.textContent, /Suma solo duraciones conocidas/);
+  assert.match(n.budgetHint.textContent, / Duración conocida en 3 de 5 juegos filtrados\./);
+  run("hidden.add('1'); view()");
+  assert.match(n.budgetHint.textContent, / Duración conocida en 2 de 4 juegos filtrados\./);
+  select('afinidad');
+  assert.doesNotMatch(n.budgetHint.textContent, /Duración conocida/);
+});
+
+test('7.7 · la combinación mejor se compara con la opción individual sin enlaces nuevos ni datos sin escapar', async () => {
+  const { n, select, chosen } = await page([
+    game(1, 1, { s: 0.5, name: '<b>Juego</b>' }),
+    game(2, 1, { s: 0.5 })
+  ], '2');
+  select('afinidad');
+  assert.deepEqual(chosen().sort(), ['1', '2']);
+  const markup = n.budgetResult.innerHTML;
+  const at = markup.indexOf('Mejor opción individual:');
+  assert.ok(at >= 0, 'debe mostrar el bloque individual');
+  const block = markup.slice(at);
+  assert.match(block, /&lt;b&gt;Juego&lt;\/b&gt;/);
+  assert.doesNotMatch(markup, /<b>Juego<\/b>/);
+  assert.match(block, /1,00\s*€/);
+  assert.match(block, /50/);
+  assert.match(block, /[Ss]aldo/);
+  assert.match(markup, /La combinación consigue \+[\d.,]+ de /);
+  assert.doesNotMatch(markup, /NaN|undefined|Infinity/);
+});
+
+test('7.7 · misma afinidad con combinación más barata y la individual fuera de la combinación', async () => {
+  const { n, select, chosen } = await page([
+    game(1, 5, { s: 0.8, name: '<img src=x>' }),
+    game(2, 1, { s: 0.4 }),
+    game(3, 1, { s: 0.4 })
+  ], '5');
+  select('afinidad');
+  assert.deepEqual(chosen().sort(), ['2', '3']);
+  assert.ok(!chosen().includes('1'));
+  const markup = n.budgetResult.innerHTML;
+  const at = markup.indexOf('Mejor opción individual:');
+  assert.ok(at >= 0, 'debe mostrar el bloque individual');
+  const block = markup.slice(at);
+  assert.match(block, /&lt;img src=x&gt;/);
+  assert.doesNotMatch(markup, /<img src=x>/);
+  assert.match(block, /5,00\s*€/);
+  assert.match(block, /80/);
+  assert.match(block, /0,00/);
+  assert.match(markup, /Misma [^,\n]+, pero la combinación gasta [^\n]*3,00[^\n]* menos\./);
+  assert.doesNotMatch(markup, /NaN|undefined|Infinity/);
+});
+
+test('7.7 · con el mismo valor y gasto los seis objetivos muestran el veredicto acordado', async () => {
+  for (const objetivo of goals) {
+    const extras = objetivo === 'calidad' ? [{ off: '-40%' }, { off: '-40%' }] : [{}, {}];
+    const { n, select, chosen } = await page([game(1, 2, extras[0]), game(2, 3, extras[1])], '2');
+    select(objetivo);
+    assert.deepEqual(chosen(), ['1'], objetivo);
+    const markup = n.budgetResult.innerHTML;
+    assert.match(markup, /Mejor opción individual:/, objetivo);
+    assert.match(markup, /Misma [^\n]+ y el mismo gasto\./, objetivo);
+    assert.doesNotMatch(markup, /NaN|undefined|Infinity/, objetivo);
+  }
+});
+
+test('7.7 · sin opción individual válida no aparece el bloque y se conserva el mensaje de vacío', async () => {
+  const empty = await page([game(1, 3.99, { durationMinutes: null })], '10');
+  empty.select('duracion');
+  assert.match(empty.n.budgetResult.textContent, /Ningún juego/);
+  assert.doesNotMatch(empty.n.budgetResult.innerHTML, /Mejor opción individual:/);
+  const valid = await page([game(1, 3.99, { durationMinutes: 90 })], '10');
+  valid.select('duracion');
+  assert.match(valid.n.budgetResult.innerHTML, /Mejor opción individual:/);
+  assert.match(valid.n.budgetResult.innerHTML, /Misma [^\n]+ y el mismo gasto\./);
+});
+
+test('7.7 · la opción individual no se recalcula al paginar la combinación', async () => {
+  const rows = Array.from({ length: 101 }, (_, i) => game(i + 1, 0.01, { s: 0.5 + (i % 2) * 0.1 }));
+  const { ctx, n, select, chosen } = await page(rows, '10');
+  select('afinidad');
+  assert.match(n.budgetResult.innerHTML, /Mejor opción individual:/);
+  assert.match(n.budgetResult.innerHTML, /La combinación consigue \+[\d.,]+ de /);
+  assert.equal(chosen().length, 50);
+  ctx.optimizarPresupuesto = () => { throw Error('No recalcular al paginar'); };
+  ctx.mejorOpcionIndividual = () => { throw Error('No recalcular la individual al paginar'); };
+  n.budgetNext.onclick();
+  assert.equal(chosen().length, 50);
+  assert.match(n.budgetResult.innerHTML, /Mejor opción individual:/);
+  assert.match(n.budgetResult.innerHTML, /La combinación consigue \+[\d.,]+ de /);
+  assert.doesNotMatch(n.budgetResult.innerHTML, /NaN|undefined|Infinity/);
+  n.budgetPrev.onclick();
+  assert.equal(chosen().length, 50);
+});

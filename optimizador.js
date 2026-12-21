@@ -1,57 +1,34 @@
 'use strict';
 
-/**
- * Mochila 0/1 para filas de ofertas de app.js, en una sola moneda.
- * price y presupuesto se expresan en unidades, con hasta dos decimales.
- * Con { objetivo, moneda } devuelve saldoCentimos y valorTotal en las unidades
- * del criterio (afinidad 0..1 por juego, céntimos, juegos, etiquetas, puntos
- * o minutos). Sin opciones conserva el contrato original de afinidad.
- * A igualdad de valor minimiza el gasto.
- * Devuelve referencias a las filas seleccionadas, sin modificarlas.
- */
-function optimizarPresupuesto(juegos, presupuesto, opciones) {
-  const { objetivo = 'afinidad', moneda } = opciones ?? {};
-  if (!['afinidad', 'ahorro', 'cantidad', 'variedad', 'calidad', 'duracion'].includes(objetivo))
-    throw new RangeError('Criterio de presupuesto no válido.');
-  const escala = 1e9;
-  function centimos(valor) {
-    if (!Number.isFinite(valor) || valor < 0 || valor > 1e9) return null;
-    const n = Math.round(valor * 100);
-    return Math.abs(valor * 100 - n) <= Number.EPSILON * n * 2 ? n : null;
-  }
-  const limite = centimos(presupuesto);
-  if (limite === null) throw new RangeError('Presupuesto no válido. Usa como máximo dos decimales.');
-  if (!Array.isArray(juegos)) throw new TypeError('Se esperaba una lista de juegos.');
-  if (!limite || !juegos.length) return resultado([]);
-  if (juegos.length > 20000) throw new RangeError('Reduce la lista a 20 000 ofertas o menos.');
+const ESCALA_PRESUPUESTO = 1e9;
+const OBJETIVOS_PRESUPUESTO = ['afinidad', 'ahorro', 'cantidad', 'variedad', 'calidad', 'duracion'];
 
-  function valor(juego, precio) {
-    switch (objetivo) {
-      case 'afinidad':
-        return !juego.noData && Number.isFinite(juego.s) && juego.s > 0 && juego.s <= 1
-          ? Math.round(juego.s * escala) : 0;
-      case 'ahorro':
-        // orig se estima a partir de un porcentaje redondeado. Solo vale el precio observado.
-        return Number.isSafeInteger(juego.originalCents) && juego.originalCents <= 1e11
-          ? juego.originalCents - precio : 0;
-      case 'cantidad': return 1;
-      case 'variedad': return Array.isArray(juego.tagList) && typeof juego.tagList[0] === 'string' &&
-        juego.tagList[0].trim() ? 1 : 0;
-      case 'calidad': return Number.isInteger(juego.quality) && juego.quality <= 100 ? juego.quality : 0;
-      case 'duracion':
-        return Number.isSafeInteger(juego.durationMinutes) && juego.durationMinutes <= 1e11
-          ? juego.durationMinutes : 0;
-    }
-  }
-  function resultado(seleccion) {
-    const juegos = seleccion.map(f => f.juego);
-    const totalCentimos = seleccion.reduce((s, f) => s + f.precio, 0);
-    const puntos = seleccion.reduce((s, f) => s + f.puntos, 0);
-    const valorTotal = objetivo === 'afinidad' ? puntos / escala : puntos;
-    if (!opciones) return { juegos, totalCentimos, afinidadTotal: valorTotal };
-    return { juegos, totalCentimos, saldoCentimos: limite - totalCentimos, valorTotal };
-  }
+function centimosPresupuesto(valor) {
+  if (!Number.isFinite(valor) || valor < 0 || valor > 1e9) return null;
+  const n = Math.round(valor * 100);
+  return Math.abs(valor * 100 - n) <= Number.EPSILON * n * 2 ? n : null;
+}
 
+function valorOfertaPresupuesto(objetivo, juego, precio) {
+  switch (objetivo) {
+    case 'afinidad':
+      return !juego.noData && Number.isFinite(juego.s) && juego.s > 0 && juego.s <= 1
+        ? Math.round(juego.s * ESCALA_PRESUPUESTO) : 0;
+    case 'ahorro':
+      // orig se estima a partir de un porcentaje redondeado. Solo vale el precio observado.
+      return Number.isSafeInteger(juego.originalCents) && juego.originalCents <= 1e11
+        ? juego.originalCents - precio : 0;
+    case 'cantidad': return 1;
+    case 'variedad': return Array.isArray(juego.tagList) && typeof juego.tagList[0] === 'string' &&
+      juego.tagList[0].trim() ? 1 : 0;
+    case 'calidad': return Number.isInteger(juego.quality) && juego.quality <= 100 ? juego.quality : 0;
+    case 'duracion':
+      return Number.isSafeInteger(juego.durationMinutes) && juego.durationMinutes <= 1e11
+        ? juego.durationMinutes : 0;
+  }
+}
+
+function ofertasValidasPresupuesto(juegos, limite, objetivo, moneda) {
   const excluidos = new Set(), ofertas = new Map();
   let divisa = moneda;
   for (const juego of juegos) {
@@ -65,9 +42,9 @@ function optimizarPresupuesto(juegos, presupuesto, opciones) {
     }
     if (excluidos.has(id) || juego.pending || juego.available === false) continue;
     if (moneda && juego.currency !== moneda) continue;
-    const precio = centimos(juego.price);
+    const precio = centimosPresupuesto(juego.price);
     if (!precio || precio > limite) continue;
-    const puntos = valor(juego, precio);
+    const puntos = valorOfertaPresupuesto(objetivo, juego, precio);
     if (!(puntos > 0)) continue;
     if (juego.currency) {
       divisa ??= juego.currency;
@@ -82,6 +59,38 @@ function optimizarPresupuesto(juegos, presupuesto, opciones) {
       ofertas.set(id, { juego, precio, puntos, id });
     }
   }
+  return ofertas;
+}
+
+/**
+ * Mochila 0/1 para filas de ofertas de app.js, en una sola moneda.
+ * price y presupuesto se expresan en unidades, con hasta dos decimales.
+ * Con { objetivo, moneda } devuelve saldoCentimos y valorTotal en las unidades
+ * del criterio (afinidad 0..1 por juego, céntimos, juegos, etiquetas, puntos
+ * o minutos). Sin opciones conserva el contrato original de afinidad.
+ * A igualdad de valor minimiza el gasto.
+ * Devuelve referencias a las filas seleccionadas, sin modificarlas.
+ */
+function optimizarPresupuesto(juegos, presupuesto, opciones) {
+  const { objetivo = 'afinidad', moneda } = opciones ?? {};
+  if (!OBJETIVOS_PRESUPUESTO.includes(objetivo))
+    throw new RangeError('Criterio de presupuesto no válido.');
+  const limite = centimosPresupuesto(presupuesto);
+  if (limite === null) throw new RangeError('Presupuesto no válido. Usa como máximo dos decimales.');
+  if (!Array.isArray(juegos)) throw new TypeError('Se esperaba una lista de juegos.');
+  if (!limite || !juegos.length) return resultado([]);
+  if (juegos.length > 20000) throw new RangeError('Reduce la lista a 20 000 ofertas o menos.');
+
+  function resultado(seleccion) {
+    const juegos = seleccion.map(f => f.juego);
+    const totalCentimos = seleccion.reduce((s, f) => s + f.precio, 0);
+    const puntos = seleccion.reduce((s, f) => s + f.puntos, 0);
+    const valorTotal = objetivo === 'afinidad' ? puntos / ESCALA_PRESUPUESTO : puntos;
+    if (!opciones) return { juegos, totalCentimos, afinidadTotal: valorTotal };
+    return { juegos, totalCentimos, saldoCentimos: limite - totalCentimos, valorTotal };
+  }
+
+  const ofertas = ofertasValidasPresupuesto(juegos, limite, objetivo, moneda);
   const filas = [...ofertas.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   // Con valor unitario, los más baratos dan el máximo número al menor coste.
   // Para variedad basta el más barato de cada primera etiqueta disponible.
@@ -140,4 +149,35 @@ function optimizarPresupuesto(juegos, presupuesto, opciones) {
   return resultado(seleccion.reverse());
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { optimizarPresupuesto };
+/**
+ * Mejor fila individual con las mismas reglas y exclusiones que la combinación.
+ * Devuelve null si no hay ninguna válida. A igualdad de valor prefiere menos
+ * gasto y, después, el identificador ascendente.
+ */
+function mejorOpcionIndividual(juegos, presupuesto, opciones) {
+  const { objetivo = 'afinidad', moneda } = opciones ?? {};
+  if (!OBJETIVOS_PRESUPUESTO.includes(objetivo))
+    throw new RangeError('Criterio de presupuesto no válido.');
+  const limite = centimosPresupuesto(presupuesto);
+  if (limite === null) throw new RangeError('Presupuesto no válido. Usa como máximo dos decimales.');
+  if (!Array.isArray(juegos)) throw new TypeError('Se esperaba una lista de juegos.');
+  if (!limite || !juegos.length) return null;
+  if (juegos.length > 20000) throw new RangeError('Reduce la lista a 20 000 ofertas o menos.');
+
+  const ofertas = ofertasValidasPresupuesto(juegos, limite, objetivo, moneda);
+  let mejor = null;
+  for (const fila of ofertas.values()) {
+    if (!mejor || fila.puntos > mejor.puntos ||
+        (fila.puntos === mejor.puntos && (fila.precio < mejor.precio ||
+          (fila.precio === mejor.precio && fila.id < mejor.id)))) mejor = fila;
+  }
+  if (!mejor) return null;
+  return {
+    juego: mejor.juego,
+    totalCentimos: mejor.precio,
+    saldoCentimos: limite - mejor.precio,
+    valorTotal: objetivo === 'afinidad' ? mejor.puntos / ESCALA_PRESUPUESTO : mejor.puntos
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { optimizarPresupuesto, mejorOpcionIndividual };

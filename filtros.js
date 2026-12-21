@@ -2,6 +2,14 @@
 const Filtros = (() => {
   const flag = x => typeof x === 'boolean' ? x : null;
   const integer = x => Number.isSafeInteger(x) && x >= 0 ? x : null;
+  function duration(value) {
+    let n = value;
+    if (typeof value === 'string') {
+      if (!/^\d+$/.test(value)) return null;
+      n = Number(value);
+    } else if (typeof value !== 'number') return null;
+    return Number.isSafeInteger(n) && n > 0 && n <= 1e11 ? n : null;
+  }
   function endTime(value) {
     // Steam expresa las fechas de descuento en segundos Unix.
     if (typeof value !== 'number' && typeof value !== 'string') return null;
@@ -50,7 +58,7 @@ const Filtros = (() => {
       linux: flag(platforms.steamos_linux) ?? flag(platforms.linux),
       purchases: has(categories.feature_categoryids, 35) || flag(item.has_in_app_purchases),
       drm: flag(item.has_third_party_drm) ?? (typeof item.drm_notice === 'string' && item.drm_notice.trim() ? true : null),
-      durationMinutes: integer(item.duration_minutes) || null,
+      durationMinutes: typeof item.duration_minutes === 'number' ? duration(item.duration_minutes) : null,
       endsAt: endTime(option?.discount_end_date) ?? (ends.length ? Math.min(...ends) : null),
       votes, pct: votes > 0 && pct !== null && pct <= 100 ? pct : null
     };
@@ -114,7 +122,7 @@ const Filtros = (() => {
     }
     return games;
   }
-  return { details, enrich, reviews, endTime, match, common };
+  return { details, enrich, reviews, endTime, duration, match, common };
 })();
 
 if (typeof module !== 'undefined') module.exports = Filtros;
