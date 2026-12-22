@@ -14,7 +14,7 @@ a{color:var(--acc);text-underline-offset:4px}
 .nav a:hover{text-decoration:underline}
 .skip{position:absolute;left:8px;top:-10em;padding:12px;background:var(--panel);z-index:40}
 .skip:focus{top:8px}
-.skip-editor{display:inline-block;margin:8px 0;font-size:13px}
+.skip-editor{display:inline-block;margin:8px 0;font-size:13px;min-height:24px}
 [id]{scroll-margin-top:16px}
 .sub{color:var(--muted);margin:0 0 24px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:20px}
@@ -67,17 +67,17 @@ select{background:var(--bg);border:1px solid var(--line);color:var(--ink);border
 .scores{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:13px;margin:5px 0}
 .scores b{color:var(--acc);font-variant-numeric:tabular-nums}
 #historyStatus{margin:4px 0}
-.hbtn{display:block;margin:2px 0 0 auto;background:none;border:0;color:var(--muted);font-size:12px;padding:2px 0;cursor:pointer}
+.hbtn{display:block;margin:2px 0 0 auto;background:none;border:0;color:var(--muted);font-size:12px;padding:2px 0;cursor:pointer;min-height:24px}
 .hbtn:hover{color:var(--ink)}
 .pref{margin:5px 5px 0 0;padding:4px 8px;font-size:12px}
 .pref[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
-#wish{max-height:480px;overflow:auto}
+#wish{max-height:480px;overflow:auto;padding:4px}
 #loader{margin:0 0 10px}
 .barrow{display:flex;gap:10px;align-items:center}
 .bar{flex:1;height:8px;background:var(--line);border-radius:99px;overflow:hidden}
 .bar i{display:block;height:100%;width:2%;border-radius:99px;background:repeating-linear-gradient(45deg,var(--acc) 0 12px,#5fb9a0 12px 24px);background-size:34px 100%;animation:mv 1s linear infinite;transition:width .35s ease}
 @keyframes mv{to{background-position:34px 0}}
-@media (prefers-reduced-motion:reduce){.bar i{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.bar i{animation:none;transition:none}.pill{transition:none}}
 #pct{font-size:13px;color:var(--muted);min-width:38px;text-align:right}
 #status{white-space:pre-line;color:var(--muted);margin:0 0 14px;min-height:22px}
 .game{display:grid;grid-template-columns:184px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 10px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
@@ -117,6 +117,7 @@ details>summary{cursor:pointer;font-weight:600}
 .grid .low{width:100%}
 .empty{padding:24px 16px;text-align:center;border:1px dashed #688492;border-radius:10px;margin-bottom:20px}
 .empty p{margin:0 0 10px;color:var(--muted)}
+#retry{display:inline-flex;align-items:center;min-height:24px}
 #profileSummary{margin:8px 0}
 #profileTags{max-height:300px;overflow:auto;padding:4px}
 .tagWeight{display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,28%);align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 0;color:var(--ink);min-width:0}
@@ -161,17 +162,19 @@ details>summary{padding:5px 0}
   <a href="#search">Ofertas</a><a href="#lookup">Buscar por nombre</a><a href="#together">Juegos en común</a><a href="#taste">Mis gustos</a>
   <a href="#results">Resultados</a><a href="#wishpanel">Vigilancia</a><a href="#settings">Avisos y ajustes</a>
 </nav>
-<div class="panel" id="welcome" hidden>
-  <b>Bienvenido</b> — así se usa en 3 pasos:
+<div class="panel" id="welcome" role="region" aria-labelledby="welcomeTitle" hidden>
+  <h2 id="welcomeTitle">Bienvenido</h2>
+  <p>Así se usa en 3 pasos:</p>
   <ol style="margin:8px 0 8px 18px;padding:0">
-    <li><b>Inicia sesión en Steam</b> en este navegador (store.steampowered.com). No hace falta API key: se detecta tu cuenta sola.</li>
+    <li><b>Inicia sesión en Steam</b> en este navegador (<a href="https://store.steampowered.com/" target="_blank" rel="noopener noreferrer">store.steampowered.com — también puedes buscar sin sesión</a>). No hace falta API key: se detecta tu cuenta sola.</li>
     <li>Escribe un <b>precio máximo</b> y pulsa <b>Buscar ofertas</b>. La primera búsqueda tarda más; después usa datos guardados durante 3 horas.</li>
     <li>Filtra por <b>etiquetas, tipo, año o valoración</b>, y usa <b>★ Vigilar</b> (aviso de precio) o <b>♡ Gestionar wishlist en Steam</b>. Comprueba la cuenta en la ficha oficial y vuelve a buscar tras cambiar tus deseados.</li>
   </ol>
   <p class="hint" style="margin-top:0">Si falla con perfil privado, pon públicos los «detalles del juego» en tu perfil de Steam.</p>
   <details><summary>Privacidad y límites</summary>
-    <p class="hint">La extensión lee tu sesión de Steam mediante un token temporal y guarda en el almacenamiento local del navegador, sin cifrar, tus ajustes y, si la usas, tu API key. Los datos solo se envían a Steam, SteamSpy e IsThereAnyDeal: no hay ningún servidor propio. Usa direcciones internas de Steam que no son oficiales y pueden cambiar sin aviso. Si haces muchas consultas seguidas, Steam puede limitar tu conexión un rato. La copia de ajustes excluye las claves API, pero puede contener identificadores personales.</p>
+    <p class="hint">La extensión lee tu sesión de Steam mediante un token temporal y, si la usas, tu lista de deseados desde la tienda. Guarda en el almacenamiento local del navegador, sin cifrar, tus ajustes, tu API key si la usas, SteamID64 propios y familiares, deseados, votos, perfiles, vigilancia y cachés de ofertas y etiquetas. Los datos solo se envían a Steam, SteamSpy e IsThereAnyDeal: no hay ningún servidor propio. Usa direcciones internas de Steam que no son oficiales y pueden cambiar sin aviso. Si haces muchas consultas seguidas, Steam puede limitar tu conexión un rato. La copia de ajustes excluye las claves API, pero puede contener identificadores personales.</p>
   </details>
+  <button id="welcomeGo" style="margin-top:10px">Empezar: buscar ofertas</button>
   <button id="wok" class="sec" style="margin-top:10px">Entendido</button>
 </div>
 <details class="panel" id="account"><summary>Cuenta y biblioteca familiar · opcional</summary>
@@ -188,7 +191,7 @@ details>summary{padding:5px 0}
   </div>
   <p class="hint">Si has iniciado sesión en Steam en este navegador, <b>puedes dejar SteamID64 y API key en blanco</b>: se detectan solos, incluida tu biblioteca familiar. Si prefieres usarlos: tu perfil debe tener los «detalles del juego» en público; la clave es gratis en <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">steamcommunity.com/dev/apikey</a> y tu SteamID64 está en <a href="https://steamid.io" target="_blank" rel="noopener noreferrer">steamid.io</a>. Todo se guarda solo en tu navegador.</p>
 </details>
-<section class="panel" id="search" tabindex="-1"><h2>Buscar ofertas</h2><div class="row">
+<section class="panel" id="search" tabindex="-1" aria-labelledby="searchTitle"><h2 id="searchTitle">Buscar ofertas</h2><div class="row">
   <label>País<select id="cc"></select></label>
   <label class="price"><span>Precio máximo (<span id="cursym">€</span>)</span><input id="max" value="7.99" inputmode="decimal" aria-errormessage="status"></label>
   <label class="chk"><input type="checkbox" id="packs" checked> Incluir packs</label>
@@ -238,11 +241,11 @@ details>summary{padding:5px 0}
   <button id="ssave" class="sec">Guardar búsqueda actual</button><button id="sdel" class="sec">Borrar</button>
 </div>
 </section>
-<section class="panel" id="lookup" tabindex="-1"><h2>Buscar por nombre</h2><div class="row">
+<section class="panel" id="lookup" tabindex="-1" aria-labelledby="lookupTitle"><h2 id="lookupTitle">Buscar por nombre</h2><div class="row">
   <label>Buscar un juego o pack<input id="s" placeholder="Resident Evil, Hollow Knight…" autocomplete="off" aria-errormessage="status"></label>
   <button id="sbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Buscar</button>
 </div><p class="hint">Muestra cualquier juego o pack, esté en oferta o no, con su afinidad contigo.</p></section>
-<section class="panel" id="together" tabindex="-1"><h2>Juegos en común</h2>
+<section class="panel" id="together" tabindex="-1" aria-labelledby="togetherTitle"><h2 id="togetherTitle">Juegos en común</h2>
   <div class="row">
     <label>Comparar mi biblioteca con<select id="commonScope">
       <option value="any">Al menos otra biblioteca accesible</option>
@@ -252,14 +255,14 @@ details>summary{padding:5px 0}
   </div>
   <p class="hint">Introduce los SteamID64 en <a href="#account">Cuenta y biblioteca familiar</a> o usa la familia detectada si Steam identifica a los propietarios. Una copia prestada no acredita dos licencias. Para jugar juntos, filtra por cooperativo local o en línea.</p>
 </section>
-<section class="panel" id="taste" tabindex="-1"><h2>Mis gustos</h2>
+<section class="panel" id="taste" tabindex="-1" aria-labelledby="tasteTitle"><h2 id="tasteTitle">Mis gustos</h2>
   <div class="row">
     <label>Perfil de gustos<select id="profile"></select></label>
     <button class="sec" id="newProfile">Nuevo perfil</button>
   </div>
   <p id="profileSummary"></p>
   <details id="analysis"><summary>Analizar y editar mi perfil</summary>
-    <fieldset id="profileEditor">
+    <fieldset id="profileEditor" aria-label="Perfil de gustos">
       <p class="hint">Elige cuánto influye cada fuente, de 0 a 100. Son pesos relativos. Un cero desactiva esa fuente. Todos los perfiles comparten los votos y la bonificación directa de la wishlist.</p>
       <div class="row">
         <label>Nombre del perfil<input id="profileName" maxlength="40"></label>
@@ -278,19 +281,19 @@ details>summary{padding:5px 0}
       </div>
     </fieldset>
   </details>
-  <p id="profileStatus" class="hint" role="status"></p>
+  <p id="profileStatus" class="hint" role="status" aria-atomic="true"></p>
   <details><summary>¿Cómo se calcula mi afinidad?</summary>
     <p class="hint">Combinamos el historial, las últimas dos semanas y tu wishlist de Steam. Las etiquetas específicas pesan más que las generales. «Encaja por» indica de dónde viene cada coincidencia.</p>
     <p class="hint">Usa «Más como este» o «Menos como este» y repite para retirar el voto. Sin etiquetas comparables, un voto o un deseado parte del 50 %. El guion indica que faltan datos. Puedes ordenar por descuento o precio.</p>
   </details>
   <button id="resetVotes" class="sec" hidden>Restablecer valoraciones</button>
 </section>
-<section id="results" class="section" tabindex="-1">
-<h2>Resultados</h2>
+<section id="results" class="section" tabindex="-1" aria-labelledby="resultsTitle">
+<h2 id="resultsTitle">Resultados</h2>
 <div id="loader" hidden><div class="barrow"><div class="bar" id="progress" role="progressbar" aria-label="Progreso de la búsqueda" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barfill"></i></div><span id="pct" aria-hidden="true">0%</span>
   <button class="sec" id="cancel" aria-keyshortcuts="Escape">Cancelar</button></div></div>
 <p id="status" role="status" aria-atomic="true"></p>
-<p id="featureStatus" class="hint" role="status" hidden></p>
+<p id="featureStatus" class="hint" role="status" aria-atomic="true" hidden></p>
 <div class="row" role="radiogroup" aria-label="Presentación de resultados">
   <label class="chk"><input type="radio" name="layout" id="listView" checked> Lista</label>
   <label class="chk"><input type="radio" name="layout" id="grid"> Cuadrícula</label>
@@ -298,8 +301,8 @@ details>summary{padding:5px 0}
 </div>
 <div id="filters" class="panel" hidden>
   <div class="row">
-    <div class="ac"><label>Incluir etiqueta<input id="q" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="acq" placeholder="roguelike, co-op…" autocomplete="off"></label><div class="acl" role="listbox" aria-label="Etiquetas para incluir" id="acq" hidden></div></div>
-    <div class="ac"><label>Excluir etiqueta<input id="qx" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="acx" placeholder="ej. horror" autocomplete="off"></label><div class="acl" role="listbox" aria-label="Etiquetas para excluir" id="acx" hidden></div></div>
+    <div class="ac"><label>Incluir etiqueta<input id="q" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="acq" placeholder="roguelike, co-op…" autocomplete="off"></label><div class="acl" role="listbox" aria-label="Etiquetas para incluir" id="acq" hidden></div></div>
+    <div class="ac"><label>Excluir etiqueta<input id="qx" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="acx" placeholder="ej. horror" autocomplete="off"></label><div class="acl" role="listbox" aria-label="Etiquetas para excluir" id="acx" hidden></div></div>
     <label>Ordenar por<select id="sort">
       <option value="aff">Afinidad contigo</option><option value="rel">Relevancia de Steam</option>
       <option value="quality">Calidad del precio</option><option value="recommendation">Recomendación</option>
@@ -325,7 +328,7 @@ details>summary{padding:5px 0}
     <p>La afinidad mide cuánto encaja el juego contigo. La calidad del precio promedia el descuento de Steam y la cercanía al mínimo histórico (mínimo dividido por el precio actual, hasta 100 puntos). Si solo hay un dato, se usa ese. La recomendación es la media de afinidad y calidad. Un guion indica que faltan datos.</p>
     <p>IsThereAnyDeal compara varias tiendas del país elegido. El filtro muestra juegos cuyo precio en Steam iguala o mejora ese mínimo en la misma moneda. Excluye packs y juegos sin comparación. Con tu clave se consulta la página visible o, al filtrar por mínimos u ordenar por calidad o recomendación, todas las páginas filtradas.</p>
   </details>
-  <p class="hint" id="count" role="status"></p>
+  <p class="hint" id="count" role="status" aria-atomic="true"></p>
   <details id="budgetPanel" hidden>
     <summary>Combinar ofertas con mi presupuesto</summary>
     <label>¿Qué quieres maximizar?
@@ -349,16 +352,17 @@ details>summary{padding:5px 0}
   <p class="hint" id="kindhint" hidden>Steam no marca qué es indie, AA o AAA, así que es una estimación: etiqueta «Indie» o «AAA» y, si no la hay, el precio original de salida (menos de ~25 € indie, 25-50 € AA, más de 50 € AAA). Juegos antiguos o con precios de salida atípicos pueden quedar mal clasificados.</p>
   <div class="row"><button id="copy" class="sec">Copiar lista</button><button id="unhide" class="sec" hidden></button></div>
 </div>
-<div id="empty" class="empty"><p id="emptyText">Elige un precio máximo o busca un juego por nombre para empezar.</p>
+<div id="empty" class="empty"><p id="emptyText" role="status" aria-live="polite" aria-atomic="true">Elige un precio máximo o busca un juego por nombre para empezar.</p>
   <a id="retry" href="#search">Ir a la búsqueda</a>
+  <button id="emptyGo">Buscar ofertas</button>
   <button class="sec" id="clearFilters" hidden>Limpiar filtros de resultados</button>
 </div>
-<p id="previewNote" role="status" hidden></p>
-<nav class="pager" aria-label="Páginas de resultados" id="pager"></nav>
+<p id="previewNote" role="status" aria-atomic="true" hidden></p>
+<nav class="pager" aria-label="Páginas de resultados" id="pager" hidden></nav>
 <div id="list" tabindex="-1" role="region" aria-label="Juegos y packs"></div>
-<nav class="pager" aria-label="Páginas al final de los resultados" id="pager2"></nav>
+<nav class="pager" aria-label="Páginas al final de los resultados" id="pager2" hidden></nav>
 </section>
-<div class="panel" id="settings" tabindex="-1"><details><summary>Avisos y copia de seguridad</summary>
+<div class="panel" id="settings" tabindex="-1" role="region" aria-label="Avisos y copia de seguridad"><details><summary>Avisos y copia de seguridad</summary>
   <div class="row" style="margin-top:12px">
     <label class="chk"><input type="checkbox" id="alertOn"> Aviso diario de ofertas nuevas con afinidad ≥</label>
     <label style="flex:0;min-width:80px"><input id="alertAff" aria-label="Afinidad mínima en porcentaje" inputmode="numeric" style="width:80px"></label>
@@ -373,12 +377,12 @@ details>summary{padding:5px 0}
   </div>
   <p class="hint">Guarda tus filtros, vigilancia, ocultos, búsquedas y SteamID64 configurados. Las claves API quedan fuera de la copia. Trata el archivo como privado. Si reinstalas, vuelve a introducirlas.</p>
 </details></div>
-<div class="panel" id="wishpanel" tabindex="-1">
+<div class="panel" id="wishpanel" tabindex="-1" role="region" aria-label="Lista de vigilancia de precios">
   <details open><summary>Lista de vigilancia de precios</summary>
   <p class="hint">El precio máximo se usa como límite al vigilar juegos o importar deseados. Te aviso si el precio iguala o baja de ese límite. Se comprueba cada 3 horas y al abrir esta página. Permite las notificaciones del navegador en tu sistema.</p>
   <div class="row" style="margin-bottom:8px"><button id="imp" class="sec">Importar mi wishlist de Steam</button></div>
   <p class="hint">Cada aviso conserva el país y la moneda originales. Para cambiar el país, quita el juego y vuelve a añadirlo.</p>
-  <p class="hint" id="wishStatus" role="status"></p>
+  <p class="hint" id="wishStatus" role="status" aria-atomic="true"></p>
   <div id="wish"></div></details>
 </div>
 <p class="hint" style="margin-top:24px;text-align:center">Versión <span id="ver"></span> ·

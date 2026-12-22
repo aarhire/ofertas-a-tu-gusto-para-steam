@@ -1,10 +1,10 @@
 # Ofertas a tu gusto para Steam
 
-## Estado de 7.7 en revisión
+## Estado de 7.8 en revisión
 
-La rama feature/7.7-cobertura-comparacion continúa desde feature/7.6-precios-notificaciones, ya aprobada y publicada. El manifiesto declara 7.7. Se implementan cobertura de etiquetas y packs, bibliotecas parciales, duración compartida y comparación de la mejor opción individual con la combinación. Esperar aprobación antes de fusionar o empezar 7.8. Las secciones históricas inferiores describen estados anteriores.
+La rama feature/7.8-primera-busqueda-accesibilidad continúa desde feature/7.7-cobertura-comparacion, ya aprobada y publicada. El manifiesto declara 7.8. Se implementan primera búsqueda guiada, accesibilidad y teclado, paginadores ocultos con una página, métricas de peticiones/caché/lotes en el informe y un benchmark local determinista. Esperar aprobación antes de fusionar o empezar 7.9. Las secciones históricas inferiores describen estados anteriores.
 
-El hito 7.6 verificó moneda, región e importe en Ofertas.steamPrice, la confirmación de símbolos ambiguos por aplicación con ConfirmarPrecios.lote, la caché regional con pricesVerified, las consultas públicas sin credenciales y la recuperación de alarmas y avisos en background.js. Su versión se declaró 7.6 y después se avanzó a 7.7. PRUEBAS_MANUALES.md recoge los límites y los procedimientos reproducibles.
+El hito 7.7 añadió cobertura de etiquetas y packs, bibliotecas parciales, duración compartida y comparación de la mejor opción individual con la combinación. El hito 7.6 verificó moneda, región e importe en Ofertas.steamPrice, la confirmación de símbolos ambiguos por aplicación con ConfirmarPrecios.lote, la caché regional con pricesVerified, las consultas públicas sin credenciales y la recuperación de alarmas y avisos en background.js. PRUEBAS_MANUALES.md recoge los límites y los procedimientos reproducibles.
 
 ## Continuidad del hito 7.5
 

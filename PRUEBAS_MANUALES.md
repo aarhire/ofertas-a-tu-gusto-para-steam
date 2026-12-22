@@ -1,6 +1,16 @@
 # Verificaciones del proyecto
 
-## 7.7 en revisión
+## 7.8 en revisión
+
+### Regresiones, simulación y medición
+
+Desde la raíz, en PowerShell con Node 26 y Git en PATH, ejecuta el comando de README.md. Resultado integrado en Node 26.14.0 de 236/236 pruebas superadas y ninguna omitida. Las 212 pruebas previas se conservan; las 24 nuevas de `tests/hito-7.8.test.cjs` cubren bienvenida y estado vacío accionables, Enter en filtros, regiones/ARIA, CSS de foco y movimiento reducido, combobox Home/End y cierre sin selección residual, restauración de foco, exclusión inmediata de etiquetas (también ya cruzadas en el perfil), panel de características, paginadores, contadores de rendimiento e informe copiado.
+
+Se ejecutó `node scripts/medir-rendimiento.cjs` con un catálogo sintético determinista de 2000 juegos y 40 etiquetas (semilla 7801). En esta ejecución: `Gustos.sample` 0,35 ms; `Gustos.learn` 0,59 ms; `Gustos.rate` 5,38 ms; `Filtros` 2,79 ms; `Ofertas.evaluate` 0,91 ms; optimizador entre 0,85 y 18,31 ms según objetivo; mejor opción individual 0,45 ms; `Gustos.bulk` 4,29 ms; memoria final 8 MB heap y 48 MB RSS. Son valores de simulación local, no de una búsqueda real y varían entre ejecuciones; el script no impone umbrales de tiempo.
+
+Se ejecutó `node scripts/validar-navegadores.cjs` con Chrome 159.0.8154.108 y Edge 159.0.4402.72: migraciones desde v7.4-baseline (42/42 campos) y desde `steam-ofertas-6.9.zip` (36/36) y enlaces verificados. No se ejecutaron `--avisos`, `--precios` ni una sesión real de Steam. Queda pendiente revisar en navegador real con lector de pantalla, a 320 píxeles y con zoom al 200 % la bienvenida, el estado vacío, las tres vistas, los paneles de presupuesto/perfiles/vigilancia y el foco tras las acciones; las pruebas automáticas usan DOM simulado. Las pruebas manuales están en `PRUEBAS.md`.
+
+## Cierre de 7.7
 
 ### Regresiones con datos ficticios
 

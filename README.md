@@ -22,13 +22,14 @@ No requiere compilación. Se necesita conexión para consultar datos externos. N
 
 ```powershell
 node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cjs
+node scripts/medir-rendimiento.cjs
 ```
 
 ## Estructura y estado
 
 app.html y app.js coordinan la interfaz. red.js comparte el transporte del catálogo y la confirmación de precios con background.js, que comprueba vigilancia y avisos. gustos.js, ofertas.js, filtros.js y optimizador.js contienen los motores. tests/ reúne pruebas de lógica e integraciones simuladas.
 
-El manifiesto declara 7.7. El hito 7.7 añade cobertura de etiquetas y packs, avisos de bibliotecas parciales, duración compartida y comparación de la mejor opción individual con la combinación. El hito interno 7.5 conserva la lectura de deseados y elimina las escrituras sobre la cuenta. Las migraciones desde 6.9 y 7.4 conservaron los datos de prueba. Consulta [cambios](CHANGELOG.md), [hoja de ruta](ROADMAP.md) y [pruebas y límites de la validación](PRUEBAS_MANUALES.md).
+El manifiesto declara 7.8. El hito 7.8 facilita la primera búsqueda, mejora la accesibilidad y el teclado y añade métricas de peticiones, caché y lotes en el informe. El hito 7.7 añade cobertura de etiquetas y packs, avisos de bibliotecas parciales, duración compartida y comparación de la mejor opción individual con la combinación. Para medir tiempos y memoria locales con un catálogo sintético ejecuta `node scripts/medir-rendimiento.cjs`. El hito interno 7.5 conserva la lectura de deseados y elimina las escrituras sobre la cuenta. Las migraciones desde 6.9 y 7.4 conservaron los datos de prueba. Consulta [cambios](CHANGELOG.md), [hoja de ruta](ROADMAP.md) y [pruebas y límites de la validación](PRUEBAS_MANUALES.md).
 
 Si Steam cambia de cuenta, revisa el SteamID configurado y repite la búsqueda. No introduzcas secretos en nombres de perfiles o búsquedas. Las copias conservan esos textos.
 

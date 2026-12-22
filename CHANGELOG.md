@@ -2,7 +2,16 @@
 
 Estos hitos internos describen el código disponible. No acreditan publicaciones en tiendas.
 
-## 7.7 · Cobertura y comparación de presupuesto · En revisión
+## 7.8 · Primera búsqueda, accesibilidad y rendimiento · En revisión
+
+- Primera búsqueda. Bienvenida con título, enlace a Steam y botón **Empezar: buscar ofertas** que enfoca el precio sin consultar la red. Estado vacío con **Buscar ofertas**, aviso accesible y Enter en los filtros de precio y año.
+- Accesibilidad y teclado. Regiones con nombre, `aria-atomic` en estados visibles, etiquetas de editor de perfil, combobox con Home/End y cierre limpio, restauración de foco tras `ensureTag`, foco en el panel de características, paginadores ocultos cuando sobra una página y ajustes de padding/altura mínima/movimiento reducido.
+- Exclusión inmediata. `ensureTag` vuelve a aplicar la membresía aunque la etiqueta ya estuviera en `queriedTags`, de modo que excluir una etiqueta cruzada en el perfil actualiza la lista sin recargar.
+- Rendimiento. Contadores de peticiones de catálogo, aciertos de caché y lotes de etiquetas en `lastReport` y en el informe copiado; `cachedOffers` evita resolver la moneda por ítem. Nuevo `scripts/medir-rendimiento.cjs` con catálogo sintético determinista.
+- Seguridad y claridad. Redacción de errores en vigilancia e importación, validación propia de `cc`, filtros del informe saneados, aviso de privacidad más completo y endurecimiento de `clean()`.
+- El manifiesto declara 7.8; sin cambios en permisos ni dominios respecto a 7.7.
+
+## 7.7 · Cobertura y comparación de presupuesto · Validado
 
 - Etiquetas y packs. `ensureTag` consulta la membresía aunque el lote tenga etiquetas y las exclusiones se cruzan siempre. Los packs indican cuántas aplicaciones se analizan (5) y solo reciben etiquetas en las partes analizadas.
 - Bibliotecas parciales. `familyOwned` distingue bibliotecas vacías de fallos; `familyShared` informa de un fallo sin anunciar detección; se cuentan aplicaciones compartidas únicas y la comparación avisa cuando falta alguna biblioteca.

@@ -151,9 +151,9 @@ La copia de ajustes incluye los votos locales y sus etiquetas. El perfil calcula
 > Es normal que el navegador avise de «extensiones en modo desarrollador» cada vez que lo abras. No es un virus: es porque la extensión no viene de la tienda oficial.
 
 ## Primer uso
-1. Lee la pantalla de bienvenida y pulsa **Entendido**.
-2. Deja **SteamID64** y **API key** en blanco para usar tu sesión. Puedes dejar cerrado el panel de cuenta.
-3. Elige tu **país**, escribe un **precio máximo** y pulsa **Buscar ofertas**.
+1. Lee la pantalla de bienvenida y pulsa **Empezar: buscar ofertas** (o **Entendido**). El foco pasa al precio máximo sin iniciar ninguna consulta.
+2. Deja **SteamID64** y **API key** en blanco para usar tu sesión. Puedes dejar cerrado el panel de cuenta; también puedes buscar sin sesión.
+3. Elige tu **país**, escribe un **precio máximo** y pulsa **Buscar ofertas** (también desde el estado vacío o con Intro en los filtros de precio y año).
 4. La primera búsqueda tarda más. Después los datos se guardan 3 horas y repetir es casi instantáneo. El botón **Actualizar datos** fuerza una descarga nueva.
 
 ## Actualizar sin perder tus datos

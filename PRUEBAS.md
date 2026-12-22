@@ -1,5 +1,18 @@
 # Lista de pruebas para testers
 
+## Revisión de 7.8
+
+- [ ] En una instalación sin datos, **Empezar: buscar ofertas** cierra la bienvenida, enfoca el precio máximo y no inicia consultas.
+- [ ] Desde el estado vacío, **Buscar ofertas** inicia la búsqueda; Intro en los filtros de precio/valoración/año también, y no mientras se compone texto.
+- [ ] Con teclado: recorre las regiones con nombres accesibles, abre el combobox de etiquetas, usa Inicio/Fin, elige una etiqueta y comprueba que la lista se cierra y el foco vuelve al control.
+- [ ] Al cambiar el filtro de tipo o añadir una etiqueta, el foco no se pierde al terminar la consulta.
+- [ ] Los paginadores no aparecen con una sola página y sí con varias.
+- [ ] Excluir una etiqueta (también una que ya se hubiera cruzado con tu perfil) actualiza la lista al instante, sin recargar la página.
+- [ ] A 320 píxeles y con zoom al 200 %, revisa lista, cuadrícula, compacta, presupuesto, perfiles, vigilancia y bienvenida sin desbordamiento horizontal ni foco recortado.
+- [ ] Con lector de pantalla (NVDA/JAWS/VoiceOver), comprueba regiones, estados de progreso, resultado vacío, presupuesto y foco tras hidratar/vigilar/borrar.
+- [ ] El informe copiado incluye una línea **Rendimiento:** con consultas de catálogo, aciertos de caché y lotes de etiquetas, sin claves ni SteamID64.
+- [ ] Ejecuta `node scripts/medir-rendimiento.cjs` con Node 26 y anota los tiempos y la memoria final en tu equipo.
+
 ## Revisión de 7.7
 
 - [ ] Añade o excluye una etiqueta que no esté entre las primeras 20 de un juego: la consulta debe completarse y el filtro debe aplicarse en todas las ofertas.

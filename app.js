@@ -27,7 +27,7 @@ const safeImg = u => {
   } catch { return ''; }
 };
 // Steam mete manejadores inline (onmouseover…) en su HTML; Chrome los bloquea en extensiones, así que se quitan
-const clean = h => String(h || '').replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, '');
+const clean = h => String(h || '').replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
 
 // Lee JSON; si Steam devuelve su página de "Access Denied" lo explica en vez de dar un error críptico
 const denied = t => /access denied|^\s*<html/i.test(String(t).slice(0, 300));
@@ -95,7 +95,7 @@ const loader = on => { $('loader').hidden = !on; if (on) setBar(0); };
 const setBusy = b => {
   for (const id of ['go', 'sbtn', 'imp', 'fresh', 'cc', 'packs', 'saved', 'ssave', 'sdel',
     'profile', 'profileEditor', 'newProfile', 'diag', 'bimp', 'kind', 'q', 'qx', 'resetVotes',
-    'common', 'commonScope', 'featureFields',
+    'common', 'commonScope', 'featureFields', 'emptyGo',
     'sid', 'key', 'fam', 'itad', 'max', 'minUser', 'minOff', 'minPress', 'yFrom', 'yTo', 's']) $(id).disabled = b;
 };
 
@@ -111,7 +111,8 @@ function request(job) {
 }
 function startSearch(type) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  const job = { controller, signal: controller?.signal, type, selected: [], staged: {}, details: new Map() };
+  const job = { controller, signal: controller?.signal, type, selected: [], staged: {}, details: new Map(),
+    stats: { requests: 0, cacheHits: 0, bulkBatches: 0 } };
   if (done.length || ctx) {
     job.previous = { ctx, mode, done, cache, meta, sel, page, runM, searchBudget, autoSort,
       fullTags, queriedTags, partialSearch, lows, historyFailed, onlyLows: $('onlyLows').checked,
@@ -422,6 +423,7 @@ async function paced(fn, job) {
 
 async function fetchSearch(u, job) {
   check(job);
+  if (job?.stats) job.stats.requests++;
   try {
     return await Red.catalog(u, job?.signal);
   } catch (e) {
@@ -515,10 +517,11 @@ async function searchStore(extra, limit = 10000, opts = {}) {
 
 function cachedOffers(entries, region, ceiling, packs, now) {
   // Las entradas anteriores al 7.6 inferían la moneda a partir del país.
+  const currency = Ofertas.currencyFor(region);
   return Array.isArray(entries) && entries.find(e => e?.pricesVerified === true && e.region === region && e.packs === packs &&
     e.ceiling >= ceiling && e.t <= now && now - e.t < CACHE_MS && Array.isArray(e.items) &&
     e.items.every(item => item && (item.region == null || item.region === region) &&
-      (item.country == null || item.country === region) && Ofertas.currentCents(item, Ofertas.currencyFor(region)) > 0));
+      (item.country == null || item.country === region) && Ofertas.currentCents(item, currency) > 0));
 }
 
 function updateCache(entries, next) {
@@ -545,6 +548,7 @@ async function loadDeals(ceiling, withPacks, job) {
   async function category(packs) {
     const hit = !job?.refresh && cachedOffers(dc, region, ceiling, packs, Date.now());
     if (hit) {
+      if (job?.stats) job.stats.cacheHits++;
       // Antes de 7.4 se guardaba cero también cuando faltaba el recuento.
       const items = hit.reviewCounts ? hit.items : hit.items.map(g => g.votes === 0 ? { ...g, votes: null } : g);
       job?.onRows?.(items);
@@ -688,7 +692,11 @@ function setupFeatures(data) {
   }
   $('allowUnknown').onchange = () => change('allowUnknown');
   $('clearFeatures').onclick = () => { setFeatures(); return change(); };
-  $('editFeatures').onclick = () => { $('featuresPanel').open = true; };
+  $('editFeatures').onclick = e => {
+    e?.preventDefault?.();
+    $('featuresPanel').open = true;
+    $('featuresPanel').querySelector?.('summary')?.focus?.();
+  };
   setFeatures(validFeatures(data) ? data : {});
 }
 const dealInputs = ['max', 'minUser', 'minPress', 'yFrom', 'yTo', 'minOff'];
@@ -1279,6 +1287,8 @@ function view(fetchHistory = true) {
     : 'Sin mínimos confirmados con estos filtros. Revisa la cobertura del historial o desmarca «Solo mínimos históricos».';
   render(pageItems);
   $('pager').innerHTML = $('pager2').innerHTML = pagerHtml(pages);
+  $('pager').hidden = $('pager2').hidden = pages <= 1;
+  $('emptyGo').hidden = mode !== 'deals' || !!done.length;
 }
 function findTag(text) {
   const t = text.trim().toLowerCase();
@@ -1289,7 +1299,8 @@ function findTag(text) {
 // Si la etiqueta no estaba entre las cruzadas, se buscan ahora las ofertas que la tienen
 async function ensureTag(name, job) {
   check(job);
-  if (mode !== 'deals' || queriedTags.has(name) || !runM) return;
+  if (mode !== 'deals' || !runM) return;
+  const previous = document.activeElement;
   if (!job) setBusy(true);
   try {
     const ids = await tagIds(job), info = ids[name.toLowerCase()];
@@ -1327,8 +1338,14 @@ async function ensureTag(name, job) {
     if (!opts.partial) queriedTags.add(name);
     applyVotes();
     status(opts.partial ? `Etiqueta «${name}» incompleta.` : `Etiqueta «${name}» lista.`);
-  } catch (err) { check(job); logErr(err); status(err.message); }
-  finally { if (!job) setBusy(false); }
+  } catch (err) { check(job); logErr(err); status(redact(err.message)); }
+  finally {
+    if (!job) {
+      setBusy(false);
+      if (previous && document.activeElement !== previous &&
+          (!document.activeElement || document.activeElement === document.body)) previous.focus?.();
+    }
+  }
 }
 async function addTag(text) {
   const hit = findTag(text);
@@ -1350,6 +1367,7 @@ function setupAC(input, box, onPick) {
     box.hidden = true; idx = -1;
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
+    [...box.children].forEach(el => el.setAttribute?.('aria-selected', 'false'));
   };
   const paint = () => {
     const t = input.value.trim().toLowerCase();
@@ -1381,18 +1399,21 @@ function setupAC(input, box, onPick) {
       return;
     }
     await onPick(hit);
-    if (document.activeElement === document.body) { input.focus(); hide(); }
+    if (document.activeElement === document.body) input.focus();
+    hide();
   };
   input.addEventListener('focus', paint);
   input.addEventListener('input', () => { idx = -1; paint(); });
   input.addEventListener('blur', hide);
   input.addEventListener('keydown', e => {
     if (e.isComposing) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' ||
+        ((e.key === 'Home' || e.key === 'End') && !box.hidden)) {
       e.preventDefault();
       if (box.hidden) paint();
       if (!items.length) return;
-      idx = e.key === 'ArrowDown' ? (idx + 1) % items.length : (idx <= 0 ? items.length : idx) - 1;
+      idx = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 :
+        e.key === 'ArrowDown' ? (idx + 1) % items.length : (idx <= 0 ? items.length : idx) - 1;
       highlight();
     } else if (e.key === 'Enter') { e.preventDefault(); pick(idx >= 0 ? items[idx] : input.value); }
     else if (e.key === 'Escape' && !box.hidden) { e.preventDefault(); hide(); }
@@ -1411,7 +1432,9 @@ function reset() {
   done = []; sel = []; page = 1; runM = 0; searchBudget = 0;
   $('q').value = $('qx').value = '';
   $('list').innerHTML = $('chips').innerHTML = $('pager').innerHTML = $('pager2').innerHTML = '';
+  $('pager').hidden = $('pager2').hidden = true;
   $('filters').hidden = $('budgetPanel').hidden = $('previewNote').hidden = $('clearFilters').hidden = true;
+  $('emptyGo').hidden = mode !== 'deals';
   $('budgetResult').textContent = $('count').textContent = '';
   resetBudgetPages();
   $('empty').hidden = false;
@@ -1680,6 +1703,7 @@ async function bulkTags(ids, onProgress, job, details) {
       return {};
     });
     check(job);
+    if (job?.stats) job.stats.bulkBatches = (job.stats.bulkBatches || 0) + Math.ceil(ids.length / 100);
     const onItem = details && ((id, item) => {
       check(job);
       details.set(id, Filtros.details(item));
@@ -1949,9 +1973,16 @@ async function run(refresh = false, savedSearch = null) {
     applyVotes();
     sortDone();
     const fl = readFeatures();
-    ['minUser', 'minPress', 'yFrom', 'yTo', 'minOff', 'kind'].forEach(k => { if ($(k).value) fl[k] = $(k).value; });
+    ['minUser', 'minPress', 'yFrom', 'yTo', 'minOff'].forEach(k => {
+      const value = $(k).value.replace(/\D/g, '').slice(0, 7);
+      if (value) fl[k] = value;
+    });
+    if ($('kind').value) fl.kind = $('kind').value;
     const shown = filters.length ? candidates().length : done.length;
-    await commitSearch(job, { ...profileData, tags: cache, ...(partialSearch ? {} : { lastIds }), lastReport: { at: Date.now(), auth: ctx.auth, cc, max, packs: withPacks, found, shown, fullTags, coverage, partial: partialSearch, filtros: fl,
+    const stats = { ...(job.stats || {}) };
+    const heap = globalThis.performance?.memory?.usedJSHeapSize;
+    if (Number.isFinite(heap)) stats.heapMB = Math.round(heap / 1048576 * 10) / 10;
+    await commitSearch(job, { ...profileData, tags: cache, ...(partialSearch ? {} : { lastIds }), lastReport: { at: Date.now(), auth: ctx.auth, cc, max, packs: withPacks, found, shown, fullTags, coverage, partial: partialSearch, filtros: fl, stats,
       ms: { ctx: ms.ctx, deals: ms.deals, tags: ms.tags, total: Date.now() - t0 } } });
     ctx.searchAt = t0;
     setBar(100);
@@ -2170,6 +2201,7 @@ async function copyReport() {
     r.at ? `Última búsqueda (${new Date(r.at).toLocaleString('es-ES')}): precio máx. ${r.max}, packs ${r.packs ? 'sí' : 'no'}, ${r.found} encontradas, ${r.shown} mostradas, ${r.coverage?.trim() || (r.fullTags ? 'etiquetas por lote' : 'etiquetas por cruce')}${r.partial ? ', resultados parciales' : ''}`
       : 'Todavía no ha hecho ninguna búsqueda.',
     r.at ? `Tiempos: gustos ${sx(r.ms && r.ms.ctx)}, ofertas ${sx(r.ms && r.ms.deals)}, etiquetas hasta ${sx(r.ms && r.ms.tags)}, total ${sx(r.ms && r.ms.total)}` : '',
+    r.at && r.stats ? `Rendimiento: ${r.stats.requests ?? 0} consultas de catálogo · ${r.stats.cacheHits ?? 0} aciertos de caché · ${r.stats.bulkBatches ?? 0} lotes de etiquetas${Number.isFinite(r.stats.heapMB) ? ` · memoria ${r.stats.heapMB} MB` : ''}` : '',
     r.at && Object.keys(r.filtros || {}).length ? `Filtros usados: ${JSON.stringify(r.filtros)}` : '',
     'Errores recientes:',
     ...((s.errlog || []).slice(-10).map(x => `  ${x.t.slice(0, 19).replace('T', ' ')} ${x.w ? '[' + x.w + '] ' : ''}${x.m}`)),
@@ -2225,7 +2257,7 @@ async function importWishlist() {
     await addWatched(additions); await refreshWish();
     const limit = new Intl.NumberFormat('es-ES', { style: 'currency', currency: REGIONS[region][1] }).format(target);
     status(`Importados ${fresh.length} juegos con límite de ${limit}. Ajusta el límite de cada uno en la lista.`);
-  } catch (e) { logErr(e); status(e.message); }
+  } catch (e) { logErr(e); status(redact(e.message)); }
   finally { setBusy(false); }
 }
 
@@ -2347,7 +2379,7 @@ function readBackup(data) {
   $('retryHistory').onclick = () => { historyFailed = false; view(); $('results').focus(); };
   if (s.tagids2) allTagNames = Object.values(s.tagids2).map(v => v.name).sort((a, b) => a.localeCompare(b));
   $('cc').innerHTML = Object.entries(REGIONS).map(([k, v]) => `<option value="${k}">${v[0]} (${v[1]})</option>`).join('');
-  cc = s.cc && REGIONS[s.cc] ? s.cc : 'ES'; $('cc').value = cc;
+  cc = s.cc && Object.hasOwn(REGIONS, s.cc) ? s.cc : 'ES'; $('cc').value = cc;
   PAGE = +s.psize || 20; $('psize').value = String(PAGE);
   const layout = id => {
     for (const key of ['listView', 'compact', 'grid']) $(key).checked = key === id;
@@ -2366,7 +2398,7 @@ function readBackup(data) {
       $(k).value = value(k) ?? '';
       if (k === 'itad') resetHistory();
     }
-    if (changes.cc && REGIONS[value('cc')] && cc !== value('cc')) {
+    if (changes.cc && Object.hasOwn(REGIONS, value('cc')) && cc !== value('cc')) {
       cc = $('cc').value = value('cc');
       reset(); ctx = null; refreshAnalysis(); setCur();
       status('País cambiado en otra pestaña. Busca de nuevo para ver los precios locales.');
@@ -2418,8 +2450,14 @@ function readBackup(data) {
   setCur();
   $('ver').textContent = chrome.runtime.getManifest().version;
   $('welcome').hidden = !!s.welcomed;
-  $('wok').onclick = () => { $('welcome').hidden = true; store.set({ welcomed: true }); $('search').focus(); };
-  $('helpbtn').onclick = () => { $('welcome').hidden = false; $('wok').focus(); $('welcome').scrollIntoView(); };
+  const closeWelcome = () => {
+    $('welcome').hidden = true;
+    $('max').focus?.();
+    return store.set({ welcomed: true });
+  };
+  $('welcomeGo').onclick = closeWelcome;
+  $('wok').onclick = closeWelcome;
+  $('helpbtn').onclick = () => { $('welcome').hidden = false; $('welcomeGo').focus?.(); $('welcome').scrollIntoView?.(); };
   $('report').onclick = copyReport;
   $('cc').onchange = () => { cc = $('cc').value; reset(); ctx = null; refreshAnalysis(); setCur(); status('País cambiado. Busca de nuevo para ver los precios locales.'); return saveSettings({ cc }); };
   $('psize').onchange = () => { PAGE = +$('psize').value; page = 1; view(); return saveSettings({ psize: PAGE }); };
@@ -2504,6 +2542,7 @@ function readBackup(data) {
     location.reload();
   };
   $('go').onclick = () => run();
+  $('emptyGo').onclick = () => run();
   $('sbtn').onclick = manual;
   $('common').onclick = findCommon;
   $('cancel').onclick = cancelSearch;
@@ -2514,6 +2553,8 @@ function readBackup(data) {
     }
   });
   $('max').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) run(); };
+  for (const id of ['minUser', 'minPress', 'minOff', 'yFrom', 'yTo'])
+    $(id).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) run(); };
   $('s').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) manual(); };
   $('q').oninput = () => { page = 1; view(); };
   setupAC($('q'), $('acq'), addTag);
