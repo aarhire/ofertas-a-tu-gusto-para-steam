@@ -8,6 +8,7 @@
 - [ ] Al cambiar el filtro de tipo o añadir una etiqueta, el foco no se pierde al terminar la consulta.
 - [ ] Los paginadores no aparecen con una sola página y sí con varias.
 - [ ] Excluir una etiqueta (también una que ya se hubiera cruzado con tu perfil) actualiza la lista al instante, sin recargar la página.
+- [ ] Cambiar el tipo de juego (Indie/AA/AAA) se aplica al instante, permite volver a cambiarlo y no bloquea añadir/excluir etiquetas.
 - [ ] A 320 píxeles y con zoom al 200 %, revisa lista, cuadrícula, compacta, presupuesto, perfiles, vigilancia y bienvenida sin desbordamiento horizontal ni foco recortado.
 - [ ] Con lector de pantalla (NVDA/JAWS/VoiceOver), comprueba regiones, estados de progreso, resultado vacío, presupuesto y foco tras hidratar/vigilar/borrar.
 - [ ] El informe copiado incluye una línea **Rendimiento:** con consultas de catálogo, aciertos de caché y lotes de etiquetas, sin claves ni SteamID64.

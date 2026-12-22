@@ -982,7 +982,7 @@ function render(items, preview = false) {
   $('list').innerHTML = items.map(g => {
     const bits = [];
     if (g.year) bits.push(g.year);
-    const kl = (mode === 'manual' || fullTags || queriedTags.has('Indie')) && kindOf(g);
+    const kl = (mode === 'manual' || fullTags || $('kind').value || queriedTags.has('Indie')) && kindOf(g);
     if (kl) bits.push(KIND_LABEL[kl]);
     if (g.pct != null) bits.push(`${g.pct}% usuarios${g.votes ? ` (${g.votes.toLocaleString('es-ES')})` : ''}`);
     if (g.press != null) bits.push(`Metacritic ${g.press}`);
@@ -1045,13 +1045,6 @@ function matchKind(g, v) {
   if (!v) return true;
   if (!k) return false;
   return v === 'noindie' ? k !== 'indie' : k === v;
-}
-async function ensureKindTags(job) {   // para clasificar bien hacen falta las etiquetas Indie y AAA
-  const v = $('kind').value;
-  if (!v) return;
-  await ensureTag('Indie', job);
-  check(job);
-  if (v !== 'indie') await ensureTag('AAA', job);
 }
 const SORTS = {
   aff: g => -g.s, rel: g => g.idx ?? 0, price: g => Ofertas.currentCents(g, REGIONS[cc][1]) ?? Infinity,
@@ -1964,7 +1957,6 @@ async function run(refresh = false, savedSearch = null) {
       done = done.filter(c => c.bundle || (c.press != null && c.press >= f.minPress));
       pressMsg = ' Nota de prensa: solo los juegos con Metacritic y comprobados (60 por búsqueda; repite para ampliar).';
     }
-    if ($('kind').value) { await ensureKindTags(job); check(job); }
     for (const t of job.selected) {
       await ensureTag(t, job);
       check(job);
@@ -2561,7 +2553,7 @@ function readBackup(data) {
   setupAC($('qx'), $('acx'), addExcl);
   $('sort').onchange = () => { autoSort = false; page = 1; view(); };
   $('onlyLows').onchange = () => { page = 1; view(); };
-  $('kind').onchange = async () => { await ensureKindTags(); page = 1; view(); };
+  $('kind').onchange = () => { page = 1; view(); };
   $('imp').onclick = importWishlist;
   $('diag').onclick = diag;
   $('fresh').onclick = () => run(true);

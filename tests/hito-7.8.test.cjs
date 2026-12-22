@@ -306,6 +306,21 @@ test('7.8 · excluir una etiqueta ya cruzada en el perfil se aplica sin recargar
   assert.equal(run('filtered()[0].id'), '2');
 });
 
+test('7.8 · cambiar el tipo de juego se aplica al instante sin bloquear ni consultar etiquetas', async () => {
+  const { ctx, nodes: n, run } = await page();
+  await settle();
+  await ctx.run();
+  ctx.searchStore = () => { throw Error('No debe consultar etiquetas al cambiar el tipo'); };
+  for (const [value, expected] of [['indie', 2], ['aaa', 0], ['', 2]]) {
+    n.kind.value = value;
+    await n.kind.onchange();
+    assert.equal(run('filtered().length'), expected, value || 'cualquiera');
+    assert.equal(n.kind.disabled, false);
+    assert.equal(n.q.disabled, false);
+    assert.equal(n.qx.disabled, false);
+  }
+});
+
 /* ---------- 2) Accesibilidad y estructura ---------- */
 
 test('7.8 · secciones con aria-labelledby, regiones y combobox declarados', () => {
