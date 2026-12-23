@@ -83,15 +83,39 @@ window.addEventListener('unhandledrejection', ev => {
 });
 const status = t => $('status').textContent = t;
 let barNow = 0, DP = { done: 0, planned: 0 }, TP = { done: 0, planned: 0 };
+const CAMEOS = ['caballero', 'exploradora', 'robot', 'criatura'].map(name => ({
+  name, url: 'sprites/' + name + '.svg'
+}));
+let cameoLast = -1;
+const pickCameo = () => {
+  let i = Math.min(CAMEOS.length - 1, Math.max(0, Math.floor(Math.random() * CAMEOS.length)));
+  if (i === cameoLast) i = (i + 1) % CAMEOS.length;
+  cameoLast = i;
+  return CAMEOS[i];
+};
 const setBar = p => {
   barNow = p;
   const percent = Math.round(Math.min(100, p));
   $('barfill').style.width = Math.max(2, Math.min(100, p)) + '%';
   $('pct').textContent = percent + '%';
   $('progress').setAttribute?.('aria-valuenow', String(percent));
+  $('cameo')?.style?.setProperty?.('--p', String(percent));
 };
 const setBarMax = p => { if (p > barNow) setBar(p); };   // la barra nunca retrocede
-const loader = on => { $('loader').hidden = !on; if (on) setBar(0); };
+const loader = on => {
+  $('loader').hidden = !on;
+  if (!on) return;
+  setBar(0);
+  const cameo = $('cameo');
+  if (!cameo) return;
+  const choice = pickCameo();
+  cameo.setAttribute?.('data-personaje', choice.name);
+  if (!cameo.style) return;
+  cameo.style.backgroundImage = `url("${choice.url}")`;
+  cameo.style.animation = 'none';
+  void cameo.offsetWidth;
+  cameo.style.animation = '';
+};
 const setBusy = b => {
   for (const id of ['go', 'sbtn', 'imp', 'fresh', 'cc', 'packs', 'saved', 'ssave', 'sdel',
     'profile', 'profileEditor', 'newProfile', 'diag', 'bimp', 'kind', 'q', 'qx', 'resetVotes',

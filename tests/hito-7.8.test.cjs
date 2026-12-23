@@ -91,7 +91,7 @@ async function page(initial = {}) {
     const classes = new Set();
     let disabledValue = false;
     const el = {
-      id, tagName, value: '', style: {}, dataset: {}, attributes: {}, handlers: {}, children: [],
+      id, tagName, value: '', style: { setProperty(k, v) { this[k] = v; } }, dataset: {}, attributes: {}, handlers: {}, children: [],
       hidden: false, checked: false, open: false, lostFocusToBody: false,
       addEventListener(type, fn) { this.handlers[type] = fn; },
       setAttribute(k, v) { this.attributes[k] = v; },
@@ -319,6 +319,34 @@ test('7.8 · cambiar el tipo de juego se aplica al instante sin bloquear ni cons
     assert.equal(n.q.disabled, false);
     assert.equal(n.qx.disabled, false);
   }
+});
+
+test('7.8 · la barra de carga elige un personaje original al azar sin repetir', async () => {
+  const { ctx, nodes: n, run } = await page();
+  await settle();
+  assert.equal(attr(tagById('cameo'), 'aria-hidden'), 'true');
+  const names = run('CAMEOS.map(c => c.name)');
+  assert.ok(names.length >= 4);
+  for (const name of names) {
+    const svg = read(`sprites/${name}.svg`);
+    assert.match(svg, /^<svg\b[^>]*viewBox="0 0 32 16"/);
+    assert.doesNotMatch(svg, /<script|<image\b|href="https?:/i);
+  }
+  const disabled = cssRules().filter(rule =>
+    rule.selector.includes('prefers-reduced-motion:reduce')).flatMap(rule => cssRules(rule.body))
+    .some(rule => selectorMatches(rule.selector, '.cameo') &&
+      declarations(rule.body).some(decl => decl.prop === 'display' && decl.value === 'none'));
+  assert.ok(disabled, 'prefers-reduced-motion:reduce debe ocultar el personaje');
+  run('Math.random = () => 0');
+  run('loader(true)');
+  const first = n.cameo.attributes['data-personaje'];
+  assert.ok(names.includes(first));
+  assert.match(n.cameo.style.backgroundImage, new RegExp(`sprites/${first}\\.svg`));
+  run('setBar(50)');
+  assert.equal(n.cameo.style['--p'], '50');
+  run('loader(false)');
+  run('loader(true)');
+  assert.notEqual(n.cameo.attributes['data-personaje'], first, 'No debe repetir el personaje inmediatamente');
 });
 
 /* ---------- 2) Accesibilidad y estructura ---------- */

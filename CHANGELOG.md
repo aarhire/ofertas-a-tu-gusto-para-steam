@@ -5,6 +5,7 @@ Estos hitos internos describen el código disponible. No acreditan publicaciones
 ## 7.8 · Primera búsqueda, accesibilidad y rendimiento · En revisión
 
 - Primera búsqueda. Bienvenida con título, enlace a Steam y botón **Empezar: buscar ofertas** que enfoca el precio sin consultar la red. Estado vacío con **Buscar ofertas**, aviso accesible y Enter en los filtros de precio y año.
+- Cargador con personajes. Cuatro sprites pixel-art originales en SVG local (`sprites/`) caminan sobre la barra de progreso; se elige uno al azar sin repetir el último y se oculta con `prefers-reduced-motion`. Sin recursos externos, permisos nuevos ni personajes de franquicias.
 - Accesibilidad y teclado. Regiones con nombre, `aria-atomic` en estados visibles, etiquetas de editor de perfil, combobox con Home/End y cierre limpio, restauración de foco tras `ensureTag`, foco en el panel de características, paginadores ocultos cuando sobra una página y ajustes de padding/altura mínima/movimiento reducido.
 - Exclusión inmediata. `ensureTag` vuelve a aplicar la membresía aunque la etiqueta ya estuviera en `queriedTags`, de modo que excluir una etiqueta cruzada en el perfil actualiza la lista sin recargar.
 - Tipo de juego inmediato. El filtro Indie/AA/AAA usa las etiquetas ya conocidas y el precio de salida, sin lanzar búsquedas completas por Indie/AAA que dejaban los controles deshabilitados.
