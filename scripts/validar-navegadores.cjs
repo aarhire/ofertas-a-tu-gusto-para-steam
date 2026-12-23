@@ -1,5 +1,6 @@
 'use strict';
 // Windows, Node 26 y Git en PATH. Desde la raíz, node scripts/validar-navegadores.cjs
+// Valida migraciones, instalación limpia/interfaz y movimiento reducido en Chrome y Edge.
 // CHROME_BIN y EDGE_BIN permiten indicar otras instalaciones. El ZIP 6.9 es opcional.
 const assert = require('node:assert/strict');
 const { spawn, execFileSync } = require('node:child_process');
@@ -13,18 +14,29 @@ const browsers = {
   Chrome: process.env.CHROME_BIN || path.join(process.env.ProgramFiles, 'Google/Chrome/Application/chrome.exe'),
   Edge: process.env.EDGE_BIN || path.join(process.env['ProgramFiles(x86)'], 'Microsoft/Edge/Application/msedge.exe')
 };
+const root = path.join(__dirname, '..');
 const zip = 'steam-ofertas-6.9.zip';
 const legacy = ['manifest.json', 'app.html', 'app.js', 'background.js', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png'];
 const baseline = [...legacy, 'gustos.js', 'ofertas.js', 'optimizador.js', 'filtros.js'];
-const current = [...baseline, 'red.js'];
+const sprites = fs.readdirSync(path.join(root, 'sprites'))
+  .filter(name => name.endsWith('.svg')).sort().map(name => 'sprites/' + name);
+const current = [...baseline, 'red.js', ...sprites];
 const digest = data => createHash('sha256').update(data).digest('hex');
+const cleanup = dir => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} };
+const temps = [];
+const tempDir = prefix => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temps.push(dir);
+  return dir;
+};
+process.on('exit', () => temps.forEach(cleanup));
 
 function install(dir, source) {
   for (const file of source === zip ? legacy : source ? baseline : current) {
     const target = path.join(dir, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    const bytes = source === zip ? execFileSync('tar', ['-xOf', zip, file]) :
-      source ? execFileSync('git', ['show', source + ':' + file]) : fs.readFileSync(file);
+    const bytes = source === zip ? execFileSync('tar', ['-xOf', path.join(root, zip), file]) :
+      source ? execFileSync('git', ['show', source + ':' + file], { cwd: root }) : fs.readFileSync(path.join(root, file));
     fs.writeFileSync(target, bytes);
   }
 }
@@ -40,7 +52,7 @@ async function open(name, root, profile, check, live = false) {
     name === 'Chrome' ? '--enable-unsafe-extension-debugging' : '--load-extension=' + root,
     'about:blank'
   ], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
-  const pending = new Map();
+  const pending = new Map(), exceptions = [];
   const exited = new Promise(resolve => proc.once('close', () => {
     for (const reject of pending.values()) reject({ error: { message: 'Proceso cerrado' } });
     resolve();
@@ -53,6 +65,10 @@ async function open(name, root, profile, check, live = false) {
       const end = buffer.indexOf('\0');
       const msg = JSON.parse(buffer.slice(0, end));
       buffer = buffer.slice(end + 1);
+      if (msg.method === 'Runtime.exceptionThrown') {
+        const detail = msg.params?.exceptionDetails || {};
+        exceptions.push(detail.exception?.description || detail.text || 'Excepción');
+      }
       pending.get(msg.id)?.(msg);
       pending.delete(msg.id);
     }
@@ -73,13 +89,20 @@ async function open(name, root, profile, check, live = false) {
       digest(Buffer.from(root, 'utf16le')).slice(0, 32).replace(/./g, c => String.fromCharCode(97 + parseInt(c, 16)));
     await wait(700);
     const url = 'chrome-extension://' + id + '/app.html';
-    const { targetId } = await send('Target.createTarget', { url });
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    await send('Runtime.enable', {}, sessionId);
+    await send('Page.enable', {}, sessionId);
+    const emulate = features => send('Emulation.setEmulatedMedia', { features }, sessionId);
+    const device = (width, height) => send('Emulation.setDeviceMetricsOverride', {
+      width, height, deviceScaleFactor: 1, mobile: false
+    }, sessionId);
     async function evaluate(expression) {
       const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId);
       if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
     }
+    await send('Page.navigate', { url }, sessionId);
     await wait(900);
     assert.equal(await evaluate('location.href'), url);
     assert.equal(await evaluate('chrome.runtime.id'), id);
@@ -91,12 +114,13 @@ async function open(name, root, profile, check, live = false) {
       const service = targetInfos.find(t => t.url === 'chrome-extension://' + id + '/background.js');
       assert.ok(service, 'Servicio de fondo ausente');
       const target = await send('Target.attachToTarget', { targetId: service.targetId, flatten: true });
+      await send('Runtime.enable', {}, target.sessionId);
       const r = await send('Runtime.evaluate', { expression: '(' + fn.toString() + ')()', returnByValue: true,
         awaitPromise: true }, target.sessionId);
       if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
     }
-    return await check(evaluate, id, worker);
+    return await check(evaluate, id, worker, exceptions, emulate, device);
   } finally {
     if (proc.exitCode === null && !proc.killed) send('Browser.close').catch(() => {});
     await exited;
@@ -108,9 +132,16 @@ async function open(name, root, profile, check, live = false) {
 async function checkLinks() {
   let writes = 0;
   window.fetch = async (_, options) => {
-    if (options?.method === 'POST') writes++;
+    if (String(options?.method || '').toUpperCase() === 'POST') writes++;
     throw Error('Sin red');
   };
+  const xhrOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (method, ...args) {
+    if (String(method).toUpperCase() === 'POST') writes++;
+    return xhrOpen.call(this, method, ...args);
+  };
+  const beacon = navigator.sendBeacon?.bind(navigator);
+  if (beacon) navigator.sendBeacon = () => { writes++; return false; };
   const links = [];
   for (const wished of [false, true]) {
     const game = { id: '620', name: 'Demo', currency: 'GBP', price: 4, tagList: [], wished, noData: true };
@@ -122,11 +153,11 @@ async function checkLinks() {
     a.click();
   }
   await new Promise(resolve => setTimeout(resolve, 200));
-  return { links, writes, cookies: chrome.runtime.getManifest().permissions.includes('cookies') };
+  return { links, writes, cookies: chrome.runtime.getManifest().permissions.includes('cookies') || typeof chrome.cookies !== 'undefined' };
 }
 
 async function migration(name, source) {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ofertas-validacion-'));
+  const temp = tempDir('ofertas-validacion-');
   const dir = path.join(temp, 'extension'), profile = path.join(temp, 'perfil');
   const fields = { max: '17.25', minUser: '81', minPress: '60', minOff: '40', yFrom: '2015', yTo: '2025' };
   const snapshot = { name: 'Catálogo', excl: ['Puzzle'], sel: ['Sports'], ...fields, kind: 'indie' };
@@ -204,7 +235,7 @@ async function checkNotifications() {
 }
 
 async function notifications(name) {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ofertas-avisos-'));
+  const temp = tempDir('ofertas-avisos-');
   const dir = path.join(temp, 'extension');
   install(dir);
   let baseline;
@@ -268,18 +299,112 @@ async function checkPrices() {
 }
 
 async function prices() {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ofertas-precios-'));
+  for (const name of Object.keys(browsers)) {
+    const temp = tempDir('ofertas-precios-');
+    const dir = path.join(temp, 'extension');
+    install(dir);
+    await open(name, dir, path.join(temp, 'perfil'), async (evaluate, id) => {
+      const rows = await evaluate('(' + checkPrices.toString() + ')()');
+      console.table(rows);
+      for (const g of rows) {
+        assert.equal(g.currency, { ES: 'EUR', US: 'USD', MX: 'MXN', BR: 'BRL', GB: 'GBP' }[g.region]);
+        assert.ok(g.price > 0 && g.cut > 0);
+        assert.deepEqual([g.currency, Math.round(g.price * 100), g.cut], g.expected);
+      }
+      console.log(name, 'precios públicos OK', id);
+    }, true);
+  }
+}
+
+// Comprueba la interfaz instalada en un perfil limpio, sin red, con los recursos locales.
+async function checkInterface() {
+  const version = chrome.runtime.getManifest().version;
+  const footer = document.getElementById('ver').textContent;
+  const welcome = !document.getElementById('welcome').hidden;
+  const progress = document.getElementById('progress');
+  const acc = {
+    progressRole: progress.getAttribute('role'),
+    progressLabel: progress.getAttribute('aria-label'),
+    welcomeRole: document.getElementById('welcome').getAttribute('role'),
+    cameoHidden: document.getElementById('cameo').getAttribute('aria-hidden')
+  };
+  loader(true);
+  setBar(50);
+  const cameo = document.getElementById('cameo');
+  const source = /url\("?(.*?)"?\)/.exec(cameo.style.backgroundImage || '');
+  const img = new Image();
+  const loaded = await new Promise(resolve => {
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = source ? source[1] : '';
+  });
+  const rect = cameo.getBoundingClientRect(), bar = progress.getBoundingClientRect();
+  const style = getComputedStyle(cameo);
+  const loaderVisible = !document.getElementById('loader').hidden;
+  const cam = {
+    personaje: cameo.getAttribute('data-personaje'), loaded, animation: style.animationName,
+    display: style.display, width: rect.width, height: rect.height,
+    aboveBar: Math.abs(rect.bottom - bar.top) < 1
+  };
+  loader(false);
+  const kind = document.getElementById('kind'), q = document.getElementById('q'), qx = document.getElementById('qx');
+  kind.value = 'indie';
+  kind.dispatchEvent(new Event('change', { bubbles: true }));
+  const filter = { value: kind.value, disabled: kind.disabled, qDisabled: q.disabled, qxDisabled: qx.disabled };
+  kind.value = '';
+  kind.dispatchEvent(new Event('change', { bubbles: true }));
+  return {
+    version, footer, welcome, loaderVisible, loaderHidden: document.getElementById('loader').hidden, cam, acc,
+    overflowX: document.documentElement.scrollWidth > window.innerWidth, filter
+  };
+}
+
+async function interfaceCheck(name) {
+  const temp = tempDir('ofertas-interfaz-');
   const dir = path.join(temp, 'extension');
   install(dir);
-  await open('Edge', dir, path.join(temp, 'perfil'), async evaluate => {
-    const rows = await evaluate('(' + checkPrices.toString() + ')()');
-    console.table(rows);
-    for (const g of rows) {
-      assert.equal(g.currency, { ES: 'EUR', US: 'USD', MX: 'MXN', BR: 'BRL', GB: 'GBP' }[g.region]);
-      assert.ok(g.price > 0 && g.cut > 0);
-      assert.deepEqual([g.currency, Math.round(g.price * 100), g.cut], g.expected);
-    }
-  }, true);
+  const expected = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version;
+  await open(name, dir, path.join(temp, 'perfil'), async (evaluate, id, _, exceptions, emulate, device) => {
+    await device(800, 600);
+    const result = await evaluate('(' + checkInterface.toString() + ')()');
+    console.log(name, 'interfaz', JSON.stringify(result));
+    assert.equal(result.version, expected);
+    assert.equal(result.footer, expected);
+    assert.equal(result.welcome, true);
+    assert.equal(result.loaderVisible, true);
+    assert.equal(result.loaderHidden, true);
+    assert.ok(result.cam.personaje);
+    assert.equal(result.cam.loaded, true);
+    assert.equal(result.cam.animation, 'andar');
+    assert.equal(result.cam.display, 'block');
+    assert.equal(result.cam.width, 16);
+    assert.equal(result.cam.height, 16);
+    assert.equal(result.cam.aboveBar, true);
+    assert.deepEqual(result.acc, {
+      progressRole: 'progressbar', progressLabel: 'Progreso de la búsqueda',
+      welcomeRole: 'region', cameoHidden: 'true'
+    });
+    assert.equal(result.overflowX, false);
+    assert.deepEqual(result.filter, { value: 'indie', disabled: false, qDisabled: false, qxDisabled: false });
+    await emulate([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    const reduced = await evaluate(`(() => {
+      const cameo = getComputedStyle(document.getElementById('cameo'));
+      const wrap = getComputedStyle(document.querySelector('.barwrap'));
+      return { display: cameo.display, padding: wrap.paddingTop };
+    })()`);
+    assert.deepEqual(reduced, { display: 'none', padding: '0px' });
+    await emulate([]);
+    await device(320, 800);
+    const narrow = await evaluate(`(() => ({
+      width: window.innerWidth,
+      overflowX: document.documentElement.scrollWidth > window.innerWidth
+    }))()`);
+    assert.deepEqual(narrow, { width: 320, overflowX: false });
+    await device(800, 600);
+    await wait(100);
+    assert.deepEqual(exceptions, []);
+    console.log(name, 'instalación limpia e interfaz OK (800 y 320 px)', id);
+  });
 }
 
 async function main() {
@@ -289,5 +414,6 @@ async function main() {
   if (fs.existsSync(zip)) sources.push(zip);
   else console.log('Sin ZIP histórico. Se omite la migración de 6.9.');
   for (const source of sources) await Promise.all(Object.keys(browsers).map(name => migration(name, source)));
+  await Promise.all(Object.keys(browsers).map(interfaceCheck));
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

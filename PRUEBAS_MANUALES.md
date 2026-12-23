@@ -1,6 +1,31 @@
 # Verificaciones del proyecto
 
-## 7.8 en revisión
+## 7.9 en validación integral
+
+### Regresiones y sintaxis
+
+Desde la raíz, en PowerShell con Node 26 y Git en PATH, se ejecutó la suite con `node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cjs`: **238/238 pruebas superadas** y ninguna omitida. Los archivos JavaScript principales pasaron `node --check`. No se añadieron pruebas nuevas en este hito; se actualizó la expectativa de versión visible a 7.9 y se conservan las 238 pruebas de los hitos anteriores.
+
+Se ejecutó `node scripts/medir-rendimiento.cjs` con el catálogo sintético determinista de 2000 juegos y 40 etiquetas (semilla 7801): `Gustos.sample` 0,33 ms; `Gustos.learn` 0,47 ms; `Gustos.rate` 5,01 ms; `Filtros` 2,72 ms; `Ofertas.evaluate` 1,14 ms; optimizador entre 1,16 y 19,81 ms según objetivo; mejor opción individual 0,40 ms; `Gustos.bulk` 4,51 ms; memoria final 8 MB heap y 46 MB RSS. Son valores de simulación local, no de una búsqueda real y varían entre ejecuciones; el script no impone umbrales de tiempo.
+
+### Instalación, interfaz, migraciones y movimiento reducido
+
+Se ejecutó `node scripts/validar-navegadores.cjs` con Chrome 159.0.8154.113 y Edge 159.0.4402.78. El script usa perfiles temporales aislados, rutas locales y bloqueo de red para las comprobaciones simuladas.
+
+- Instalación limpia e interfaz: en ambos navegadores se comprobó versión y pie 7.9, bienvenida visible, barra de progreso accesible, personaje SVG local cargado (16 × 16, animación `andar`, sobre la barra), ausencia de desbordamiento horizontal a 800 y 320 px, controles `kind`, `q` y `qx` sin bloqueo al cambiar el tipo de juego, y ausencia de excepciones no capturadas durante el arranque y la comprobación en la página y el servicio de fondo.
+- Movimiento reducido: con emulación `prefers-reduced-motion: reduce`, `.cameo` queda oculto y `.barwrap` sin relleno superior.
+- Migraciones con reinicio: desde `v7.4-baseline` se conservaron 42/42 campos y desde `steam-ofertas-6.9.zip` 36/36 en Chrome y Edge, con enlaces oficiales verificados y sin POST, XHR, `sendBeacon` ni API de cookies. El paquete candidato de validación incluye `red.js` y los cuatro SVG de `sprites/`. Los perfiles temporales se eliminan al terminar el script.
+
+### Avisos, reinicios y precios públicos
+
+- `node scripts/validar-navegadores.cjs --avisos`: en Chrome y Edge aparecieron los identificadores `alert` y `w42`, no se repitieron en la segunda consulta, la alarma de vigilancia recuperó 180 minutos y las alarmas de vigilancia y diaria mantuvieron 0 ms de variación tras dos reinicios completos. El recorrido emite notificaciones reales del sistema operativo con datos ficticios; no se comprobó su presentación visual o sonora ni el paso real de 3 y 24 horas.
+- `node scripts/validar-navegadores.cjs --precios`: en Chrome y Edge se consultaron catálogos públicos sin credenciales y se contrastó la primera aplicación con `price_overview`. Resultado observado (sujeto a cambios de Steam): ES 1091500 17,99 EUR / 70 %; US 1091500 17,99 USD / 70 % con confirmación por aplicación; MX 4080220 519,60 MXN / 60 %; BR 227300 16,74 BRL / 75 %; GB 1091500 14,99 GBP / 70 %. En cada región se toma la primera fila no-pack del catálogo público en ese momento; las cifras de MX no son comparables con la tabla de 7.6 porque proceden de otra aplicación.
+
+### Pendiente de validación manual
+
+Quedan sin ejecutar: sesión real de Steam y lectura de biblioteca/deseados familiares, búsqueda real en dos países y monedas distintas desde la interfaz con cuenta, IsThereAnyDeal con clave, apariencia/sonido del sistema para notificaciones, sincronización con dos pestañas, 320 píxeles en el resto de vistas (el validador cubre 320 px en la instalación limpia), zoom al 200 % y recorrido con NVDA/JAWS/VoiceOver. Las pruebas manuales están en `PRUEBAS.md`.
+
+## 7.8 validado en rama
 
 ### Regresiones, simulación y medición
 
@@ -30,9 +55,9 @@ El 21 de diciembre de 2026 se ejecutó además `node scripts/validar-navegadores
 
 Desde la raíz, ejecuta cada comando por separado. El script comprueba el identificador de instalación y el contenido de app.js. Usa una tubería local de depuración y perfiles nuevos en el directorio temporal. No carga perfiles personales. Se pueden indicar otras instalaciones con CHROME_BIN y EDGE_BIN.
 
-- `node scripts/validar-navegadores.cjs` prueba la migración desde v7.4-baseline y, si existe el ZIP local, 6.9. Verifica también los enlaces oficiales de deseados sin navegar a Steam. En Chrome y Edge 159 se conservaron 42/42 y 36/36 campos respectivamente por origen en cada navegador.
+- `node scripts/validar-navegadores.cjs` prueba la migración desde v7.4-baseline y, si existe el ZIP local, 6.9. Verifica también los enlaces oficiales de deseados sin navegar a Steam y la instalación limpia con la interfaz, los SVG locales y `prefers-reduced-motion` en Chrome y Edge.
 - `node scripts/validar-navegadores.cjs --avisos` usa precios ficticios y API reales de almacenamiento, alarmas y notificaciones. Comprueba los identificadores alert y w42, los retira y repite la consulta sin nuevos avisos. Borra y repone la alarma de vigilancia de 180 minutos. Compara los vencimientos de ambas alarmas y el registro diario después de dos reinicios completos. El doble de red debe permitir cargar el icono local. La detección del servicio de Chrome se hace con Target.getTargets después de cargar la extensión por Extensions.loadUnpacked.
-- `node scripts/validar-navegadores.cjs --precios` realiza lecturas públicas en Edge sin credenciales. Contrasta la primera aplicación de cada catálogo con price_overview. Muestra observada en esta validación, sujeta a cambios de Steam.
+- `node scripts/validar-navegadores.cjs --precios` realiza lecturas públicas en Chrome y Edge sin credenciales. Contrasta la primera aplicación de cada catálogo con price_overview. Muestra observada en esta validación, sujeta a cambios de Steam.
 
 | País | AppID | Precio | Rebaja |
 |---|---|---|---|

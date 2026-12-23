@@ -2,7 +2,15 @@
 
 Estos hitos internos describen el código disponible. No acreditan publicaciones en tiendas.
 
-## 7.8 · Primera búsqueda, accesibilidad y rendimiento · En revisión
+## 7.9 · Validación integral · En revisión
+
+- Chrome y Edge. La validación automatizada comprueba instalación limpia, interfaz, versión visible 7.9, bienvenida, carga con personajes locales, ausencia de desbordamiento horizontal a 800 y 320 px, controles del filtro de tipo sin bloqueo, `prefers-reduced-motion` y ausencia de excepciones no capturadas en página y servicio de fondo en ambos navegadores.
+- Migraciones y recursos. Las migraciones desde `v7.4-baseline` (42 campos) y `steam-ofertas-6.9.zip` (36 campos) conservan los datos; el paquete de validación incluye los SVG de `sprites/`.
+- Avisos y precios. `--avisos` confirma avisos `alert` y `w42` sin repeticiones y alarmas estables tras dos reinicios en Chrome y Edge. `--precios` contrasta cinco regiones (ES/US/MX/BR/GB) con las fichas públicas en ambos navegadores.
+- Rendimiento y regresiones. Suite local 238/238, sintaxis limpia y benchmark determinista sin cambios funcionales en los motores. Restan pruebas manuales con cuenta/servicios reales, lector de pantalla y zoom al 200 %.
+- El manifiesto declara 7.9; sin cambios en permisos, dominios, iconos ni servicio de fondo respecto a 7.8.
+
+## 7.8 · Primera búsqueda, accesibilidad y rendimiento · Validado en rama
 
 - Primera búsqueda. Bienvenida con título, enlace a Steam y botón **Empezar: buscar ofertas** que enfoca el precio sin consultar la red. Estado vacío con **Buscar ofertas**, aviso accesible y Enter en los filtros de precio y año.
 - Cargador con personajes. Cuatro sprites pixel-art originales en SVG local (`sprites/`) caminan sobre la barra de progreso; se elige uno al azar sin repetir el último y se oculta con `prefers-reduced-motion`. Sin recursos externos, permisos nuevos ni personajes de franquicias.

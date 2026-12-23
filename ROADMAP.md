@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Los números identifican hitos internos. El manifiesto declara 7.8. La aprobación de la hoja de ruta no autoriza ejecutar todos los hitos.
+Los números identifican hitos internos. El manifiesto declara 7.9. La aprobación de la hoja de ruta no autoriza ejecutar todos los hitos.
 
 | Hito | Estado | Alcance y condición de cierre |
 |---|---|---|
@@ -8,8 +8,8 @@ Los números identifican hitos internos. El manifiesto declara 7.8. La aprobaci�
 | 7.5 | Validado | Identidad, sincronización, almacenamiento y copias. Pruebas del propietario satisfactorias. Las modificaciones de deseados se realizan en Steam. |
 | 7.6 | Validado | Moneda y caché regional, fallos de red y datos parciales, recuperación de alarmas, objetivos de vigilancia y avisos. Ver PRUEBAS_MANUALES.md. |
 | 7.7 | Validado | Cobertura de etiquetas y packs, bibliotecas parciales, duración compartida y comparación de la mejor opción individual con la combinación. Ver PRUEBAS_MANUALES.md. |
-| 7.8 | Implementado en rama, pendiente de aprobación | Primera búsqueda guiada, métricas de rendimiento, teclado, lector de pantalla, zoom y ventanas estrechas. Ver PRUEBAS_MANUALES.md. |
-| 7.9 | Pendiente de validación integral | Chrome y Edge, instalación y migración, dos divisas, cuentas y servicios reales autorizados, alarmas y revisión final. |
+| 7.8 | Aprobado por el propietario en rama | Primera búsqueda guiada, métricas de rendimiento, teclado, lector de pantalla, zoom y ventanas estrechas. Ver PRUEBAS_MANUALES.md. |
+| 7.9 | En validación integral | Chrome y Edge, instalación y migración, divisas, cuentas y servicios reales autorizados, alarmas y revisión final. Automatizado completado; manual pendiente. Ver PRUEBAS_MANUALES.md. |
 | 8.0 | Pendiente de preparación | Cerrar P0 y P1, verificar documentación, privacidad y permisos. Con aprobación, actualizar manifiesto, generar paquete limpio y comprobar su instalación. Publicar requiere otra decisión. |
 
 ## P3 · Propuestas futuras pendientes de aprobación

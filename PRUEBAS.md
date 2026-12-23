@@ -1,5 +1,19 @@
 # Lista de pruebas para testers
 
+## Revisión de 7.9
+
+- [ ] Instalación limpia en Chrome y Edge: la extensión carga sin errores, la versión visible es 7.9 y la bienvenida funciona.
+- [ ] Actualización desde 7.8, 7.4 o 6.9 conservando ajustes, ocultos, búsquedas, vigilancia y el mismo ID de extensión.
+- [ ] Búsqueda real con sesión de Steam: cuenta, biblioteca, familia y deseados; prueba al menos dos países con monedas distintas (por ejemplo ES y US) y revisa precios, packs y caché en la segunda búsqueda.
+- [ ] Sin sesión o con biblioteca privada: el mensaje es claro y no se presenta una identidad inventada.
+- [ ] IsThereAnyDeal con clave: mínimo, tienda de origen, moneda y reintento de lotes fallidos; sin clave: se usa el descuento disponible.
+- [ ] Vigilancia y aviso diario: notificación real, sin repeticiones indebidas, y alarma estable tras reiniciar el navegador.
+- [ ] Dos pestañas: votos, vigilancia, perfiles y borradores no se pierden ni se pisan.
+- [ ] Presupuesto con las seis estrategias, duración conocida y comparación con la mejor opción individual; sin duplicados ni superar el límite.
+- [ ] 320 píxeles y zoom al 200 %: lista, cuadrícula, compacta, bienvenida, presupuesto, perfiles y vigilancia sin desbordamiento ni foco recortado.
+- [ ] Lector de pantalla NVDA/JAWS/VoiceOver: regiones, progreso, resultado vacío, foco y cambios de estado.
+- [ ] Exportar e importar ajustes; las claves no aparecen en el JSON exportado y los archivos inválidos no cambian los datos.
+
 ## Revisión de 7.8
 
 - [ ] En una instalación sin datos, **Empezar: buscar ofertas** cierra la bienvenida, enfoca el precio máximo y no inicia consultas.
