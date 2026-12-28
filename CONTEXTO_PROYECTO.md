@@ -1,8 +1,8 @@
 # Ofertas a tu gusto para Steam
 
-## Estado de 7.9 en validación
+## Estado de 7.10 en rama
 
-La rama feature/7.9-validacion-integral continúa desde feature/7.8-primera-busqueda-accesibilidad, ya aprobada por el propietario en su rama. El manifiesto declara 7.9. Se amplía la validación en Chrome y Edge con instalación limpia, interfaz, movimiento reducido, migraciones, avisos, reinicios y precios públicos en cinco regiones. Las pruebas con cuentas y servicios reales autorizados, lector de pantalla y ventanas estrechas quedan pendientes de revisión manual. Esperar aprobación antes de fusionar o empezar 8.0. Las secciones históricas inferiores describen estados anteriores.
+La rama feature/7.10-parecidos-juego continúa desde feature/7.9-validacion-integral. El manifiesto declara 7.10. El hito añade un buscador de juegos parecidos: el usuario escribe un juego de referencia y la extensión recomienda ofertas por etiquetas de Steam dentro del país y precio máximo actuales, aplicando el límite a cada juego y explicando las coincidencias. El hito 7.9 mantiene la validación integral automatizada en Chrome y Edge; las pruebas con cuentas y servicios reales autorizados, lector de pantalla y ventanas estrechas quedan pendientes de revisión manual. Esperar aprobación antes de fusionar o empezar 8.0. Las secciones históricas inferiores describen estados anteriores.
 
 El hito 7.8 añadió primera búsqueda guiada, accesibilidad, teclado, paginadores ocultos con una página, métricas de peticiones/caché/lotes y un benchmark local determinista.
 
@@ -45,9 +45,10 @@ Localiza la raíz que contiene `manifest.json`, `app.html` y `app.js`. Para cont
 | 7.7 | Cobertura de etiquetas y packs, bibliotecas parciales, duración y comparación de presupuesto. |
 | 7.8 | Primera búsqueda guiada, accesibilidad, teclado, rendimiento y cargador con personajes. |
 | 7.9 | Validación integral en Chrome y Edge; cuentas y revisión manual pendientes. |
+| 7.10 | Buscador de juegos parecidos por etiquetas, con presupuesto por juego. |
 | 8.0 | Objetivo pendiente de estabilización, revisión independiente, pruebas reales y preparación del paquete. |
 
-Los números 7.0 a 7.9 identifican hitos de trabajo. No hay que interpretar la tabla como un historial de versiones publicadas. El 23 de diciembre pasaron 238 pruebas locales, sin fallos ni omisiones. La suite combina pruebas de lógica con integraciones simuladas y validaciones en navegadores reales. Queda por demostrar el comportamiento con cuentas y servicios reales, lector de pantalla, zoom y notificaciones visuales. No hay evidencia suficiente para declarar lista la 8.0.
+Los números 7.0 a 7.10 identifican hitos de trabajo. No hay que interpretar la tabla como un historial de versiones publicadas. El 23 de diciembre pasaron 250 pruebas locales, sin fallos ni omisiones. La suite combina pruebas de lógica con integraciones simuladas y validaciones en navegadores reales. Queda por demostrar el comportamiento con cuentas y servicios reales, lector de pantalla, zoom y notificaciones visuales. No hay evidencia suficiente para declarar lista la 8.0.
 
 ## 3. Cómo probarla por primera vez
 
@@ -222,4 +223,4 @@ Se han comentado gráficas de evolución de precios, descubrimiento de juegos po
 
 ## 14. Mensaje de arranque para el siguiente chat
 
-> Estoy desarrollando **Ofertas a tu gusto para Steam**, una extensión de Chromium en español. Usa este documento como contexto y contrástalo con la carpeta de código actual. Mi prioridad es que el usuario pueda decidir qué comprar según sus gustos y presupuesto, con precios fiables y recomendaciones explicables. El manifiesto declara 7.9 y están implementados los hitos 7.0 a 7.8; 7.9 está en validación integral. Quiero preparar una 8.0 estable. Empieza por comprobar el estado de los archivos y ejecutar las pruebas. Identifica qué puntos necesitan validación real y prioriza problemas reproducibles de precios, datos, funcionamiento y experiencia de uso. Conserva el trabajo actual, los ajustes de los usuarios y la arquitectura local. Distingue siempre entre lo implementado, lo verificado con simulaciones y lo probado en un navegador real. Si no tienes acceso a los archivos, pídeme la carpeta actual o una copia sin credenciales. No presupongas que el ZIP antiguo contiene las últimas funciones.
+> Estoy desarrollando **Ofertas a tu gusto para Steam**, una extensión de Chromium en español. Usa este documento como contexto y contrástalo con la carpeta de código actual. Mi prioridad es que el usuario pueda decidir qué comprar según sus gustos y presupuesto, con precios fiables y recomendaciones explicables. El manifiesto declara 7.10 y están implementados los hitos 7.0 a 7.10; 7.9 y 7.10 tienen validación manual pendiente. Quiero preparar una 8.0 estable. Empieza por comprobar el estado de los archivos y ejecutar las pruebas. Identifica qué puntos necesitan validación real y prioriza problemas reproducibles de precios, datos, funcionamiento y experiencia de uso. Conserva el trabajo actual, los ajustes de los usuarios y la arquitectura local. Distingue siempre entre lo implementado, lo verificado con simulaciones y lo probado en un navegador real. Si no tienes acceso a los archivos, pídeme la carpeta actual o una copia sin credenciales. No presupongas que el ZIP antiguo contiene las últimas funciones.

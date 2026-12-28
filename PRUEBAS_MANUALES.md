@@ -1,5 +1,23 @@
 # Verificaciones del proyecto
 
+## 7.10 en revisión
+
+### Regresiones y sintaxis
+
+Desde la raíz, en PowerShell con Node 26 y Git en PATH, se ejecutó la suite con `node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cjs`: **250/250 pruebas superadas** y ninguna omitida. Las 238 pruebas previas se conservan; las 12 nuevas de `tests/hito-7.10.test.cjs` cubren el cálculo de parecido por etiquetas y su prioridad por posición, la separación entre secuelas y juegos del mismo género, la resolución del juego base frente a secuelas, el presupuesto por juego, la disponibilidad de la opción de orden tras una búsqueda normal, la limpieza al quitar o cambiar la referencia, la búsqueda válida después de un intento vacío, la independencia de los filtros de ofertas, la repetición con **Actualizar datos** e Intro en el precio, la exclusión del juego de referencia y de resultados sin parecido suficiente, las validaciones de entrada y la presencia accesible de la nueva sección y opción de orden. Los archivos JavaScript principales pasaron `node --check`.
+
+### Alcance implementado
+
+El buscador resuelve el juego de referencia en el catálogo público de Steam, obtiene sus etiquetas y candidatos por lotes, puntúa con `Gustos.similarity` y filtra por país, precio máximo por juego y ajustes compatibles. Busca por las etiquetas principales del juego de referencia (hasta 3) para incluir también juegos sin descuento bajo el presupuesto sin descargar todo el catálogo. No se añadieron permisos, dominios ni recursos externos.
+
+### Instalación en navegadores
+
+Se ejecutó `node scripts/validar-navegadores.cjs` con Chrome 159.0.8154.113 y Edge 159.0.4402.78: la instalación limpia reconoce la versión y el pie 7.10, la sección `#similar`, el campo `#sim`, el botón `#simbtn` y el enlace de navegación; también se mantuvieron las migraciones 42/42 y 36/36, la interfaz a 800 y 320 px y el movimiento reducido.
+
+### Pendiente de validación manual
+
+Quedan sin probar en navegador real: la calidad de los parecidos con juegos conocidos (por ejemplo *Disco Elysium*), la búsqueda con nombres con edición/subtítulo, la respuesta con un juego de referencia que no esté en oferta, dos países/monedas, filtros y orden en la interfaz, y la copia de resultados.
+
 ## 7.9 en validación integral
 
 ### Regresiones y sintaxis

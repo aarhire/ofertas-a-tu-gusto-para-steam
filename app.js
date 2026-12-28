@@ -46,7 +46,7 @@ const CONC = 5, CACHE_MS = 3 * 3600 * 1000, BUNDLE_APPS = 5, META_CAP = 60;
 let fullTags = false;   // true cuando cada juego trae todas sus etiquetas
 let allTagNames = [], queriedTags = new Set(), runM = 0;   // etiquetas de Steam, las ya cruzadas y el precio de la última búsqueda
 let blocked = 0;   // peticiones seguidas rechazadas por Steam (403/429)
-let cache = {}, meta = {}, done = [], sel = [], page = 1, ctx = null, wish = [], wishPrices = {}, excl = [], hidden = new Set(), mode = 'deals', lows = {};
+let cache = {}, meta = {}, done = [], sel = [], page = 1, ctx = null, wish = [], wishPrices = {}, excl = [], hidden = new Set(), mode = 'deals', lows = {}, similarQuery = '';
 // lastError solo está disponible dentro del callback. No propagar su contenido.
 class StorageError extends Error {}
 async function localOperation(method, data) {
@@ -119,7 +119,7 @@ const loader = on => {
 const setBusy = b => {
   for (const id of ['go', 'sbtn', 'imp', 'fresh', 'cc', 'packs', 'saved', 'ssave', 'sdel',
     'profile', 'profileEditor', 'newProfile', 'diag', 'bimp', 'kind', 'q', 'qx', 'resetVotes',
-    'common', 'commonScope', 'featureFields', 'emptyGo',
+    'common', 'commonScope', 'featureFields', 'emptyGo', 'sim', 'simbtn',
     'sid', 'key', 'fam', 'itad', 'max', 'minUser', 'minOff', 'minPress', 'yFrom', 'yTo', 's']) $(id).disabled = b;
 };
 
@@ -139,8 +139,8 @@ function startSearch(type) {
     stats: { requests: 0, cacheHits: 0, bulkBatches: 0 } };
   if (done.length || ctx) {
     job.previous = { ctx, mode, done, cache, meta, sel, page, runM, searchBudget, autoSort,
-      fullTags, queriedTags, partialSearch, lows, historyFailed, onlyLows: $('onlyLows').checked,
-      sort: $('sort').value, q: $('q').value, qx: $('qx').value };
+      fullTags, queriedTags, partialSearch, lows, historyFailed, similarQuery,
+      onlyLows: $('onlyLows').checked, sort: $('sort').value, q: $('q').value, qx: $('qx').value };
   }
   searchJob = job;
   mode = type;
@@ -194,7 +194,7 @@ function cancelSearch() {
   ctx = null;
   if (previous) {
     ({ ctx, mode, done, cache, meta, sel, page, runM, searchBudget, autoSort,
-      fullTags, queriedTags, partialSearch, lows, historyFailed } = previous);
+      fullTags, queriedTags, partialSearch, lows, historyFailed, similarQuery } = previous);
     for (const id of ['sort', 'q', 'qx']) $(id).value = previous[id];
     $('onlyLows').checked = previous.onlyLows;
     $('retry').href = searchAnchor();
@@ -204,7 +204,7 @@ function cancelSearch() {
   if (done.length) view();
   status(done.length ? 'Búsqueda cancelada. Se muestran los resultados anteriores.' :
     'Búsqueda cancelada. Puedes iniciar otra búsqueda.');
-  $(job.type === 'deals' ? 'go' : job.type === 'common' ? 'common' : 's').focus?.();
+  $(job.type === 'deals' ? 'go' : job.type === 'common' ? 'common' : job.type === 'similar' ? 'sim' : 's').focus?.();
 }
 async function commitSearch(job, data) {
   check(job);
@@ -463,6 +463,7 @@ async function searchStore(extra, limit = 10000, opts = {}) {
   let stopped = false;
   const incomplete = message => {
     check(job);
+    if (opts.silentLimit) return;
     opts.partial = true;
     partialSearch = true;
     if (job && message) job.warning ||= message;
@@ -609,6 +610,39 @@ async function loadDeals(ceiling, withPacks, job) {
   return (games.value || []).concat(packs.value || []).map(row => ({ ...row }));
 }
 
+const SIMILAR_BROAD = new Set(['action', 'adventure', 'casual', 'indie', 'multiplayer',
+  'singleplayer', 'simulation', 'strategy', 'rpg', 'free to play']);
+async function similarCandidatesByTags(refTags, max, job) {
+  const dict = await tagIds(job);
+  const specific = refTags.filter(t => !SIMILAR_BROAD.has(t.toLowerCase()));
+  const names = [...new Set(specific.length ? specific : refTags)].slice(0, 3);
+  const ids = [...new Set(names.map(name => dict[name.toLowerCase()]?.id).filter(Boolean))];
+  const rows = [];
+  for (const id of ids) {
+    check(job);
+    try {
+      const found = await searchStore(`&category1=998&maxprice=${Math.ceil(max)}&tags=${id}`, 100,
+        { job, silentLimit: true });
+      check(job);
+      rows.push(...found);
+    } catch (error) { check(job); }
+  }
+  if (!ids.length) {
+    const fallback = await searchStore(`&category1=998&maxprice=${Math.ceil(max)}`, 100,
+      { job, silentLimit: true }).catch(error => { check(job); return []; });
+    check(job);
+    rows.push(...fallback);
+  }
+  const unique = dedupe(rows);
+  const pending = unique.filter(c => c.pendingCents != null);
+  if (pending.length) {
+    try { await ConfirmarPrecios.lote(pending, cc, job?.signal); }
+    catch (error) { check(job); logErr(error); }
+  }
+  check(job);
+  return unique;
+}
+
 /* ---------- puntuación y filtros ---------- */
 function setTags(c, tags) {
   c.tagList = [...new Set(tags)];
@@ -744,6 +778,22 @@ function passes(c, f) {
 }
 // Quita repetidos: mismo nombre y mismo precio (a igualdad, se queda el juego suelto antes que el pack)
 const normName = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const ROMAN_END = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10' };
+const normSequel = s => s.replace(/(viii|vii|iii|ii|iv|vi|ix|x|v)$/, m => ROMAN_END[m] || m);
+const REFERENCE_EDITION = /^(?:the)?(?:finalcut|remastered|remake|definitive|complete|goty|gameoftheyear|deluxe|ultimate|enhanced|edition|hd|collection|directorscut|preparetodieedition)/;
+function referenceScore(candidate, query) {
+  const target = normName(query), targetSeq = normSequel(target);
+  const name = normName(candidate.name), seq = normSequel(name);
+  if (name === target || seq === targetSeq) return 0;
+  const base = seq.startsWith(targetSeq) ? [seq, targetSeq] :
+    name.startsWith(target) ? [name, target] : null;
+  if (!base) return seq.includes(targetSeq) || name.includes(target) ? 5 : 10;
+  const rest = base[0].slice(base[1].length);
+  if (!rest) return 0;
+  if (REFERENCE_EDITION.test(rest)) return 1;
+  if (/^(?:viii|vii|iii|ii|iv|vi|ix|x|v|\d)/.test(rest)) return 4;
+  return 2;
+}
 function dedupe(list) {
   const seen = new Map();
   for (const c of list) {
@@ -1006,11 +1056,14 @@ function render(items, preview = false) {
   $('list').innerHTML = items.map(g => {
     const bits = [];
     if (g.year) bits.push(g.year);
-    const kl = (mode === 'manual' || fullTags || $('kind').value || queriedTags.has('Indie')) && kindOf(g);
+    const kl = (mode === 'manual' || mode === 'similar' || fullTags || $('kind').value || queriedTags.has('Indie')) && kindOf(g);
     if (kl) bits.push(KIND_LABEL[kl]);
     if (g.pct != null) bits.push(`${g.pct}% usuarios${g.votes ? ` (${g.votes.toLocaleString('es-ES')})` : ''}`);
     if (g.press != null) bits.push(`Metacritic ${g.press}`);
     const offer = offerFor(g);
+    const metric = mode === 'similar'
+      ? { label: 'Parecido', value: g.similar ? g.similar.percent + '%' : '—' }
+      : { label: 'Afinidad', value: g.pending ? '…' : offer.affinity === null ? '—' : offer.affinity + '%' };
     const w = preview || common || g.bundle ? '' : watching.has(g.id)
       ? '<button class="wbtn" disabled>✓ Vigilando</button>'
       : `<button class="wbtn" data-focus="watch-${esc(g.id)}" aria-label="Vigilar ${esc(g.name)}" title="Avisarme cuando baje de precio" data-id="${esc(g.id)}" data-name="${esc(g.name)}" data-img="${esc(safeImg(g.img))}">★ Vigilar</button>`;
@@ -1023,6 +1076,7 @@ function render(items, preview = false) {
       <div><a class="name" data-focus="name-${esc(g.id)}" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><b>${esc(g.name)}</b></a>${g.isNew ? ' <span class="newb">Nuevo</span>' : ''}${g.wished ? ' <span class="wishb">♥ En tu wishlist</span>' : ''}
         ${g.badge ? `<div class="meta">${esc(g.badge)}</div>` : ''}
         <div class="tags">${esc(g.top)}</div>
+        ${g.similar ? `<div class="why">Parecido a ${esc(g.similar.name)}: ${g.similar.percent} %${g.similar.shared.length ? ` · ${esc(g.similar.shared.join(', '))}` : ''}</div>` : ''}
         ${g.why && g.why.length ? `<div class="why">Encaja por: ${esc(g.why.join(', '))}</div>` : ''}
         ${g.like ? `<div class="why">Se parece a ${esc(g.like.name)} (${g.like.hours} h)</div>` : ''}
         ${g.adjustment ? `<div class="why">${esc(g.adjustment)}</div>` : ''}
@@ -1031,7 +1085,7 @@ function render(items, preview = false) {
         ${common ? '' : `<div class="scores"><span>Calidad del precio <b>${scoreText(offer.quality)}</b>${qualitySource(offer)}</span>
           <span>Recomendación <b>${g.pending ? '…' : scoreText(offer.recommendation)}</b></span></div>`}
         ${preview || common ? '' : `<div class="meta">${esc(historyText(g, offer))}</div>`}${pref}</div>
-      <div class="right"><span class="hint">Afinidad</span><div class="aff">${g.pending ? '…' : offer.affinity === null ? '—' : offer.affinity + '%'}</div>
+      <div class="right"><span class="hint">${metric.label}</span><div class="aff">${metric.value}</div>
         ${common ? '' : `<div class="pr">${offer.off !== null ? `<span class="off">${discountText(offer.off)}</span>` : ''}${priceHtml(offer)}</div>`}
         ${offer.isLow ? `<div class="low">★ ${offer.differenceCents === 0 ? 'Iguala el mínimo histórico' : 'Mejora el mínimo histórico'}</div>` : ''}${w}${sw}${hide}</div>
     </article>`;
@@ -1071,7 +1125,8 @@ function matchKind(g, v) {
   return v === 'noindie' ? k !== 'indie' : k === v;
 }
 const SORTS = {
-  aff: g => -g.s, rel: g => g.idx ?? 0, price: g => Ofertas.currentCents(g, REGIONS[cc][1]) ?? Infinity,
+  aff: g => -g.s, similar: g => -(g.similarity ?? -1), rel: g => g.idx ?? 0,
+  price: g => Ofertas.currentCents(g, REGIONS[cc][1]) ?? Infinity,
   quality: g => -(offerFor(g).quality ?? -1), recommendation: g => -(offerFor(g).recommendation ?? -1),
   off: g => -(Ofertas.discount(g) ?? -1), user: g => -(g.pct ?? -1), year: g => -(g.year ?? 0)
 };
@@ -1443,10 +1498,10 @@ function setupAC(input, box, onPick) {
 }
 
 function searchAnchor() {
-  return mode === 'common' ? '#together' : mode === 'manual' ? '#lookup' : '#search';
+  return mode === 'common' ? '#together' : mode === 'manual' ? '#lookup' : mode === 'similar' ? '#similar' : '#search';
 }
 function reset() {
-  done = []; sel = []; page = 1; runM = 0; searchBudget = 0;
+  done = []; sel = []; page = 1; runM = 0; searchBudget = 0; similarQuery = '';
   $('q').value = $('qx').value = '';
   $('list').innerHTML = $('chips').innerHTML = $('pager').innerHTML = $('pager2').innerHTML = '';
   $('pager').hidden = $('pager2').hidden = true;
@@ -1809,7 +1864,10 @@ function fieldError(id, message) {
 async function run(refresh = false, savedSearch = null) {
   if ($('go').disabled) return;
   const { limit: max, error } = readBudget(savedSearch?.max);
-  if (error) return fieldError('max', error);
+  if (error) {
+    if (mode === 'similar' && done.length && !searchJob) { reset(); mode = 'deals'; }
+    return fieldError('max', error);
+  }
   $('max').removeAttribute?.('aria-invalid');
   const previousFilters = savedSearch && { ...readDealInputs(), excl, kind: $('kind').value, features: readFeatures(),
     packs: $('packs').checked, onlyLows: $('onlyLows').checked, advanced: $('advanced').open, panel: $('featuresPanel').open };
@@ -2015,7 +2073,10 @@ async function run(refresh = false, savedSearch = null) {
 async function manual() {
   if ($('go').disabled) return;
   const q = $('s').value.trim();
-  if (!q) return fieldError('s', 'Escribe el nombre de un juego o saga.');
+  if (!q) {
+    if (mode === 'similar' && done.length && !searchJob) { reset(); mode = 'manual'; }
+    return fieldError('s', 'Escribe el nombre de un juego o saga.');
+  }
   $('s').removeAttribute?.('aria-invalid');
   const job = startSearch('manual');
   try {
@@ -2067,6 +2128,123 @@ async function manual() {
     status(`${items.length} resultados para «${q}», en el orden de relevancia de Steam.` + ctx.famMsg + profileHint() +
       (warning ? ' ' + warning : ''));
   } catch (e) { failSearch(job, e); }
+  finally { endSearch(job); }
+}
+
+/* ---------- juegos parecidos a una referencia ---------- */
+function similarStatus(text) {
+  if ($('similarStatus')) $('similarStatus').textContent = text;
+}
+function clearSimilarResults(message) {
+  reset();
+  const text = message || 'Escribe un juego de referencia y pulsa «Buscar parecidos».';
+  $('emptyText').textContent = text;
+  similarStatus(text);
+}
+async function similarSearch(refresh = false) {
+  if (searchJob) return;
+  const q = $('sim').value.trim();
+  if (!q) {
+    if (mode === 'similar' && done.length && !searchJob) clearSimilarResults();
+    similarStatus('Escribe el nombre del juego de referencia.');
+    return fieldError('sim', 'Escribe el nombre del juego de referencia.');
+  }
+  const { limit: max, error } = readBudget();
+  if (error) {
+    similarStatus(error);
+    return fieldError('max', error);
+  }
+  $('sim').removeAttribute?.('aria-invalid');
+  $('max').removeAttribute?.('aria-invalid');
+  const job = startSearch('similar');
+  const m = Math.ceil(max);
+  try {
+    job.refresh = refresh === true;
+    searchBudget = max; runM = m;
+    $('kind').value = '';
+    setFeatures();
+    const startText = `Buscando «${q}» y juegos hasta ${eur(max)}…`;
+    similarStatus(startText);
+    status(startText);
+    const refUrl = `https://store.steampowered.com/search/results/?query&start=0&count=100&cc=${cc.toLowerCase()}` +
+      `&l=spanish&infinite=1&term=${encodeURIComponent(q)}&category1=998`;
+    const [refRows, context] = await Promise.all([
+      paced(() => fetchSearch(refUrl, job), job).then(({ html: refHtml }) => parseRows(refHtml).items),
+      buildContext(job)
+    ]);
+    check(job);
+    if (context.accountId && context.accountId === ctx?.accountId) context.searchAt = ctx.searchAt;
+    ctx = context;
+    const list = (refRows || []).filter(c => !c.bundle && c.id);
+    if (!list.length) throw new Error(`No he encontrado «${q}» en Steam. Prueba con otro nombre.`);
+    const rankedRefs = list.map((c, idx) => ({ c, idx, score: referenceScore(c, q) }))
+      .sort((a, b) => a.score - b.score || a.idx - b.idx);
+    if (rankedRefs[0].score >= 10)
+      throw new Error(`No he encontrado un juego que coincida con «${q}» en Steam. Prueba con otro nombre.`);
+    const ref = rankedRefs[0].c;
+    status(`Buscando juegos parecidos a «${ref.name}»…`);
+    const refMap = await bulkTags([ref.id], null, job, job.details) || {};
+    let refTags = refMap[ref.id] || [];
+    if (!refTags.length) {
+      const info = await tagsOf(ref.id, false, job).catch(() => null);
+      if (info?.tags) refTags = Object.keys(info.tags);
+    }
+    if (!refTags.length) throw new Error(`Steam no ha devuelto suficientes etiquetas para «${ref.name}».`);
+    setBarMax(35);
+    const raw = await similarCandidatesByTags(refTags, max, job);
+    const currency = Ofertas.currencyFor(cc);
+    const all = raw.filter(c => Ofertas.currentCents(c, currency) > 0 && c.price != null && c.price <= max);
+    const mine = all.filter(markOwned);
+    const candidates = dedupe(mine.filter(c => !c.bundle && c.id !== ref.id && !hidden.has(c.id)));
+    if (!candidates.length) {
+      await commitSearch(job, { tags: cache });
+      $('emptyText').textContent = 'No hay juegos dentro de tu precio máximo con etiquetas suficientes. Sube el precio máximo.';
+      similarStatus($('emptyText').textContent);
+      return status($('emptyText').textContent);
+    }
+    candidates.forEach((c, i) => c.idx = i);
+    const map = await bulkTags(candidates.map(c => c.id), p => {
+      check(job);
+      setBarMax(35 + 57 * p);
+      status(`Comparando etiquetas con «${ref.name}»… ${Math.round(p * 100)} %`);
+    }, job, job.details) || {};
+    check(job);
+    const found = [];
+    for (const c of candidates) {
+      setTags(c, map[c.id] || []);
+      Filtros.enrich(c, job.details.get(c.id));
+      const sim = Gustos.similarity(refTags, c.tagList);
+      if (sim.score < 0.12 || sim.shared.length < 2) continue;
+      c.similarity = sim.score;
+      c.similar = { name: ref.name, percent: Math.round(sim.score * 100), shared: sim.shared.slice(0, 4) };
+      c.press = meta[c.id] ?? null;
+      found.push(c);
+    }
+    mode = 'similar';
+    if (!found.length) {
+      await commitSearch(job, { tags: cache });
+      $('emptyText').textContent = `No encontré parecidos claros a «${ref.name}» dentro de ${eur(max)}. Prueba a subir el presupuesto.`;
+      similarStatus($('emptyText').textContent);
+      return status($('emptyText').textContent);
+    }
+    done = found;
+    similarQuery = q;
+    applyVotes();
+    for (const option of $('sort').options || []) {
+      if (option.value === 'similar') option.disabled = false;
+    }
+    $('sort').value = 'similar';
+    page = 1;
+    await commitSearch(job, { tags: cache });
+    view();
+    const doneText = `${done.length} parecidos con «${ref.name}» por hasta ${eur(max)}. Ordenados por etiquetas compartidas.`;
+    similarStatus(doneText);
+    status(doneText + ctx.famMsg + (partialSearch ? ' Búsqueda incompleta. ' + (job.warning || '') : ''));
+  } catch (e) {
+    similarStatus(redact(e.message || 'No se pudo completar la búsqueda de parecidos.'));
+    job.previous = null;
+    failSearch(job, e);
+  }
   finally { endSearch(job); }
 }
 
@@ -2560,6 +2738,7 @@ function readBackup(data) {
   $('go').onclick = () => run();
   $('emptyGo').onclick = () => run();
   $('sbtn').onclick = manual;
+  $('simbtn').onclick = similarSearch;
   $('common').onclick = findCommon;
   $('cancel').onclick = cancelSearch;
   document.addEventListener('keydown', e => {
@@ -2568,10 +2747,20 @@ function readBackup(data) {
       cancelSearch();
     }
   });
-  $('max').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) run(); };
+  $('max').onkeydown = e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    return mode === 'similar' ? similarSearch() : run();
+  };
   for (const id of ['minUser', 'minPress', 'minOff', 'yFrom', 'yTo'])
     $(id).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) run(); };
   $('s').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) manual(); };
+  $('sim').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) similarSearch(); };
+  $('sim').oninput = () => {
+    if (mode !== 'similar' || searchJob || !done.length || $('sim').value.trim() === similarQuery) return;
+    const text = 'El juego de referencia cambió. Pulsa «Buscar parecidos» para actualizar.';
+    clearSimilarResults(text);
+    status(text);
+  };
   $('q').oninput = () => { page = 1; view(); };
   setupAC($('q'), $('acq'), addTag);
   setupAC($('qx'), $('acx'), addExcl);
@@ -2580,7 +2769,7 @@ function readBackup(data) {
   $('kind').onchange = () => { page = 1; view(); };
   $('imp').onclick = importWishlist;
   $('diag').onclick = diag;
-  $('fresh').onclick = () => run(true);
+  $('fresh').onclick = () => mode === 'similar' && $('sim').value.trim() ? similarSearch(true) : run(true);
   $('clearFilters').onclick = () => {
     sel = []; excl = []; page = 1;
     $('onlyLows').checked = false;
@@ -2602,6 +2791,7 @@ function readBackup(data) {
       if (mode === 'common') return [g.name, g.badge, warning, g.url].filter(Boolean).join(' — ');
       return [g.name, warning, offer.priceCents === null ? 'Precio no disponible' : eur(offer.priceCents / 100),
         discountText(offer.off), g.pct != null ? `${g.pct}% usuarios` : '',
+        g.similar ? `Parecido a ${g.similar.name}: ${g.similar.percent} % (${g.similar.shared.join(', ')})` : '',
         `Afinidad ${offer.affinity === null ? '—' : offer.affinity + '%'}`,
         `Calidad del precio ${scoreText(offer.quality)}${qualitySource(offer)}`, `Recomendación ${scoreText(offer.recommendation)}`,
         offer.low ? historyText(g, offer) : '', g.url].filter(Boolean).join(' — ');

@@ -162,7 +162,7 @@ details>summary{padding:5px 0}
 <h1>Ofertas a tu gusto</h1>
 <p class="sub">Encuentra juegos de Steam que encajen con tus gustos y tu presupuesto.</p>
 <nav class="nav" aria-label="Secciones">
-  <a href="#search">Ofertas</a><a href="#lookup">Buscar por nombre</a><a href="#together">Juegos en común</a><a href="#taste">Mis gustos</a>
+  <a href="#search">Ofertas</a><a href="#lookup">Buscar por nombre</a><a href="#similar">Juegos parecidos</a><a href="#together">Juegos en común</a><a href="#taste">Mis gustos</a>
   <a href="#results">Resultados</a><a href="#wishpanel">Vigilancia</a><a href="#settings">Avisos y ajustes</a>
 </nav>
 <div class="panel" id="welcome" role="region" aria-labelledby="welcomeTitle" hidden>
@@ -248,6 +248,11 @@ details>summary{padding:5px 0}
   <label>Buscar un juego o pack<input id="s" placeholder="Resident Evil, Hollow Knight…" autocomplete="off" aria-errormessage="status"></label>
   <button id="sbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Buscar</button>
 </div><p class="hint">Muestra cualquier juego o pack, esté en oferta o no, con su afinidad contigo.</p></section>
+<section class="panel" id="similar" tabindex="-1" aria-labelledby="similarTitle"><h2 id="similarTitle">Juegos parecidos</h2><div class="row">
+  <label>Juego de referencia<input id="sim" placeholder="Disco Elysium…" autocomplete="off" aria-errormessage="status"></label>
+  <button id="simbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Buscar parecidos</button>
+</div><p class="hint">Busca juegos sueltos parecidos por etiquetas de Steam dentro de tu país y precio máximo actuales, estén o no de oferta. El precio máximo se aplica a cada juego.</p>
+<p id="similarStatus" class="hint" role="status" aria-atomic="true"></p></section>
 <section class="panel" id="together" tabindex="-1" aria-labelledby="togetherTitle"><h2 id="togetherTitle">Juegos en común</h2>
   <div class="row">
     <label>Comparar mi biblioteca con<select id="commonScope">
@@ -307,7 +312,7 @@ details>summary{padding:5px 0}
     <div class="ac"><label>Incluir etiqueta<input id="q" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="acq" placeholder="roguelike, co-op…" autocomplete="off"></label><div class="acl" role="listbox" aria-label="Etiquetas para incluir" id="acq" hidden></div></div>
     <div class="ac"><label>Excluir etiqueta<input id="qx" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="acx" placeholder="ej. horror" autocomplete="off"></label><div class="acl" role="listbox" aria-label="Etiquetas para excluir" id="acx" hidden></div></div>
     <label>Ordenar por<select id="sort">
-      <option value="aff">Afinidad contigo</option><option value="rel">Relevancia de Steam</option>
+      <option value="aff">Afinidad contigo</option><option value="similar">Parecido al juego</option><option value="rel">Relevancia de Steam</option>
       <option value="quality">Calidad del precio</option><option value="recommendation">Recomendación</option>
       <option value="price">Precio (menor a mayor)</option><option value="off">Descuento</option>
       <option value="user">Valoración de usuarios</option><option value="year">Año (más reciente)</option>

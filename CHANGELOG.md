@@ -2,6 +2,13 @@
 
 Estos hitos internos describen el código disponible. No acreditan publicaciones en tiendas.
 
+## 7.10 · Juegos parecidos · En revisión
+
+- Buscador de parecidos. Nueva sección **Juegos parecidos**: el usuario escribe un juego de referencia y se resuelve su ficha pública en Steam. Se recomiendan juegos sueltos buscando por las etiquetas principales del juego de referencia (hasta 3), dentro del país y precio máximo actuales, estén o no de oferta; el límite se aplica a cada juego, no al total.
+- Explicación y reglas. `Gustos.similarity` pondera más las etiquetas específicas y las primeras de Steam que las genéricas, y devuelve las coincidencias principales. La referencia prefiere el juego base o remasterizado frente a una secuela cuando la consulta no indica número. Se excluyen el propio juego de referencia, packs, juegos ocultos y poseídos; los filtros de ofertas y de resultado no bloquean esta búsqueda y se reinician al iniciarla. Un estado visible junto al campo muestra errores, progreso y resultados; si falla, no se restaura la lista anterior; la tarjeta muestra «Parecido a …» y el porcentaje, y la lista se puede ordenar por parecido.
+- Integración. Nuevo botón, campo y navegación accesible; Enter en el campo o en el precio y **Actualizar datos** repiten la búsqueda de parecidos con el presupuesto vigente; la opción de orden **Parecido al juego** queda siempre disponible y se selecciona automáticamente al buscar parecidos; al borrar o cambiar el juego de referencia se limpian los resultados de parecidos, que no quedan visibles al intentar otra búsqueda; la copia de resultados incluye el parecido y no se añaden permisos, dominios ni recursos externos. La búsqueda guarda la caché de ofertas y etiquetas sin alterar el contexto de avisos.
+- El manifiesto declara 7.10; sin cambios en permisos, iconos ni servicio de fondo respecto a 7.9.
+
 ## 7.9 · Validación integral · En revisión
 
 - Chrome y Edge. La validación automatizada comprueba instalación limpia, interfaz, versión visible 7.9, bienvenida, carga con personajes locales, ausencia de desbordamiento horizontal a 800 y 320 px, controles del filtro de tipo sin bloqueo, `prefers-reduced-motion` y ausencia de excepciones no capturadas en página y servicio de fondo en ambos navegadores.

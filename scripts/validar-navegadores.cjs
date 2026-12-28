@@ -355,6 +355,8 @@ async function checkInterface() {
   kind.dispatchEvent(new Event('change', { bubbles: true }));
   return {
     version, footer, welcome, loaderVisible, loaderHidden: document.getElementById('loader').hidden, cam, acc,
+    similar: ['similar', 'sim', 'simbtn'].every(id => document.getElementById(id)) &&
+      !!document.querySelector('a[href="#similar"]'),
     overflowX: document.documentElement.scrollWidth > window.innerWidth, filter
   };
 }
@@ -373,6 +375,7 @@ async function interfaceCheck(name) {
     assert.equal(result.welcome, true);
     assert.equal(result.loaderVisible, true);
     assert.equal(result.loaderHidden, true);
+    assert.equal(result.similar, true);
     assert.ok(result.cam.personaje);
     assert.equal(result.cam.loaded, true);
     assert.equal(result.cam.animation, 'andar');

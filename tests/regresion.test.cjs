@@ -34,7 +34,7 @@ test('inicio de la interfaz y migración de avisos de 6.8', async () => {
   await vm.runInContext(read('app.js').slice(read('app.js').indexOf('\n(async () => {')), ctx);
   assert.equal(state.wish[0].cc, 'GB');
   assert.match(nodes.get('wish').innerHTML, /GBP/);
-  assert.equal(nodes.get('ver').textContent, '7.9');
+  assert.equal(nodes.get('ver').textContent, '7.10');
 });
 
 test('presupuestos decimales, reutilización, región y packs', async () => {

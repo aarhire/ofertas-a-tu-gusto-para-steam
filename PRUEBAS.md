@@ -1,5 +1,23 @@
 # Lista de pruebas para testers
 
+## Revisión de 7.10
+
+- [ ] En **Juegos parecidos**, escribe *Disco Elysium* con un precio máximo razonable: aparecen ofertas parecidas, no el propio juego, ordenadas por parecido.
+- [ ] Con *Dark Souls* como referencia se elige la entrega base/remasterizada (no una secuela) y, si están entre las ofertas del presupuesto, Dark Souls II/III y Elden Ring quedan por delante de Dragon's Dogma; con *Dark Souls 3* se elige esa secuela.
+- [ ] Cada tarjeta explica «Parecido a …», el porcentaje y hasta cuatro etiquetas compartidas.
+- [ ] El precio máximo limita cada juego individualmente; un juego que cuesta más que el máximo no aparece, aunque quepa en una combinación.
+- [ ] Cambiar el precio máximo y pulsar **Actualizar datos** o Intro en el precio repite la búsqueda de parecidos con el nuevo límite.
+- [ ] Los packs, juegos ocultos, poseídos y filtros básicos se respetan; sin sesión también funciona.
+- [ ] Aparecen también juegos sin descuento bajo el precio máximo; con un presupuesto suficiente, *Dark Souls* incluye secuelas aunque no estén en oferta.
+- [ ] Funciona con un juego de referencia que no esté en oferta y con nombres con edición o subtítulo.
+- [ ] Si no hay parecidos suficientes o el juego no existe, el mensaje es claro y no se muestran resultados inventados.
+- [ ] Al borrar o cambiar el juego de referencia, los parecidos anteriores desaparecen; al intentar otra búsqueda sin datos válidos tampoco quedan visibles.
+- [ ] Tras intentar buscar parecidos con el campo vacío, una búsqueda posterior con un juego válido sí muestra resultados.
+- [ ] Los filtros de descuento, nota o año de Ofertas no bloquean los parecidos; junto al campo se ve el estado o error correspondiente.
+- [ ] Ordenar por **Parecido al juego** y cambiar de orden, incluso después de haber hecho antes una búsqueda normal; la copia de resultados incluye la línea de parecido.
+- [ ] Intro inicia la búsqueda; el foco y los mensajes de error son correctos; cancelar recupera la búsqueda anterior.
+- [ ] Prueba en dos países/monedas y con etiquetas de Steam distintas para comprobar que el parecido no mezcla regiones ni monedas.
+
 ## Revisión de 7.9
 
 - [ ] Instalación limpia en Chrome y Edge: la extensión carga sin errores, la versión visible es 7.9 y la bienvenida funciona.

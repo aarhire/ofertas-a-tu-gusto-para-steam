@@ -148,6 +148,34 @@ const Gustos = (() => {
     return Math.min(1, sum / model.denom) * reviews;
   }
 
+  function similarity(reference, candidate) {
+    const ref = [...new Set((Array.isArray(reference) ? reference : [])
+      .filter(t => typeof t === 'string' && t.trim()))].slice(0, 20);
+    const cand = [...new Set((Array.isArray(candidate) ? candidate : [])
+      .filter(t => typeof t === 'string' && t.trim()))].slice(0, 20);
+    if (!ref.length || !cand.length) return { score: 0, shared: [] };
+    // Las primeras etiquetas de Steam suelen definir mejor el juego; una
+    // coincidencia como «Souls-like» pesa más que varias etiquetas genéricas.
+    const weight = (tag, index) => (broad.has(tag.toLowerCase()) ? 0.35 : 1) *
+      Math.max(0.15, Math.pow(0.84, index));
+    const refWeights = new Map(ref.map((tag, index) => [tag, weight(tag, index)]));
+    const candWeights = new Map(cand.map((tag, index) => [tag, weight(tag, index)]));
+    const shared = [];
+    let overlap = 0, refTotal = 0, candTotal = 0;
+    for (const [tag, refWeight] of refWeights) {
+      refTotal += refWeight;
+      if (candWeights.has(tag)) {
+        const both = (refWeight + candWeights.get(tag)) / 2;
+        overlap += both;
+        shared.push([tag, both]);
+      }
+    }
+    for (const value of candWeights.values()) candTotal += value;
+    const score = refTotal && candTotal ? Math.min(1, 2 * overlap / (refTotal + candTotal)) : 0;
+    shared.sort((a, b) => b[1] - a[1]);
+    return { score, shared: shared.map(([tag]) => tag) };
+  }
+
   function rate(game, model) {
     const { tags, sources, votes, weights, wishIds } = model;
     game.wished = !game.bundle && wishIds.has(game.id);
@@ -172,7 +200,7 @@ const Gustos = (() => {
     return game;
   }
 
-  return { vote, profile, apply, sample, learn, bulk, coverage, model, rate };
+  return { vote, profile, apply, sample, learn, bulk, coverage, model, rate, similarity };
 })();
 
 if (typeof module !== 'undefined') module.exports = Gustos;
