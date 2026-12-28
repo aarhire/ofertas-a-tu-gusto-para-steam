@@ -2652,6 +2652,33 @@ function readBackup(data) {
   $('welcomeGo').onclick = closeWelcome;
   $('wok').onclick = closeWelcome;
   $('helpbtn').onclick = () => { $('welcome').hidden = false; $('welcomeGo').focus?.(); $('welcome').scrollIntoView?.(); };
+  if (typeof document.querySelectorAll === 'function') {
+    const links = [...document.querySelectorAll('.nav a[href^="#"]')];
+    const mark = id => links.forEach(a => {
+      if (a.hash === '#' + id) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+    for (const a of links) a.addEventListener('click', () => mark(a.hash.slice(1)));
+    if (links.length && typeof window.scrollY === 'number' && typeof window.addEventListener === 'function') {
+      let pending = false;
+      const update = () => {
+        pending = false;
+        const y = window.scrollY + Math.min(180, window.innerHeight * .25);
+        let current = links[0].hash.slice(1);
+        for (const a of links) {
+          const el = document.getElementById(a.hash.slice(1));
+          if (el && el.getBoundingClientRect().top <= y) current = a.hash.slice(1);
+        }
+        mark(current);
+      };
+      window.addEventListener('scroll', () => {
+        if (pending) return;
+        pending = true;
+        setTimeout(update, 80);
+      }, { passive: true });
+      update();
+    }
+  }
   $('report').onclick = copyReport;
   $('cc').onchange = () => { cc = $('cc').value; reset(); ctx = null; refreshAnalysis(); setCur(); status('País cambiado. Busca de nuevo para ver los precios locales.'); return saveSettings({ cc }); };
   $('psize').onchange = () => { PAGE = +$('psize').value; page = 1; view(); return saveSettings({ psize: PAGE }); };

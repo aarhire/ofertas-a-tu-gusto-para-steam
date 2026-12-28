@@ -8,6 +8,7 @@
 - [ ] Lee `PRIVACIDAD.md` y confirma que los permisos (`storage`, `alarms`, `notifications` y los cuatro dominios) coinciden con lo explicado.
 - [ ] Completa las pruebas manuales pendientes de 7.9 y 7.10: cuenta real, dos países/monedas, IsThereAnyDeal con clave, notificaciones, dos pestañas, 320 px, zoom al 200 %, lector de pantalla y parecidos con juegos conocidos.
 - [ ] Revisa `DISTRIBUCION.md` y prepara capturas y responsable/contacto antes de publicar. Publicar requiere decisión expresa.
+- [ ] En escritorio y móvil: la barra lateral/ cabecera marca la sección activa, la bienvenida cabe sin dominar la pantalla, los botones/inputs tienen foco visible y las tarjetas de resultados se leen con claridad a 320 px y zoom 200 %.
 
 ## Revisión de 7.10
 

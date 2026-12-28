@@ -8,6 +8,7 @@ Estos hitos internos describen el código disponible. No acreditan publicaciones
 - Paquete limpio. `scripts/empaquetar.cjs` genera `steam-ofertas-8.0.zip` con los archivos de la extensión, iconos, sprites, `LEEME.md` y `PRIVACIDAD.md`, sin tests, scripts locales, copias privadas ni ZIP históricos.
 - Validación del paquete. `scripts/validar-navegadores.cjs --paquete` extrae el ZIP, comprueba la lista exacta de archivos y lo instala en Chrome y Edge comprobando versión 8.0, interfaz, sección de parecidos, 800/320 px, movimiento reducido y ausencia de excepciones.
 - Privacidad y distribución. Nuevo `PRIVACIDAD.md` con datos tratados, permisos y límites; `DISTRIBUCION.md` recoge texto de ficha, permisos, capturas pendientes y decisión expresa de publicación.
+- Interfaz. Rediseño visual sin cambiar flujos ni IDs: barra lateral fija en escritorio con marca pixel-art y navegación vertical, cabecera compacta en móvil con desplazamiento horizontal, bienvenida en tres pasos, esquinas rectas, marcadores pixel, cifras monoespaciadas, controles y tarjetas unificados, estados vacíos refinados y foco visible conservado.
 - Suite local 251/251 y sintaxis limpia, incluida una prueba de lista blanca del paquete. Queda pendiente la validación manual con cuenta/servicios reales, lector de pantalla y zoom, y la decisión expresa de publicar.
 
 ## 7.10 · Juegos parecidos · Validado en rama
