@@ -1,5 +1,14 @@
 # Lista de pruebas para testers
 
+## Revisión de 8.0
+
+- [ ] Descomprime `steam-ofertas-8.0.zip` en una carpeta vacía y cárgala en Chrome y Edge: debe mostrar versión 8.0, sin errores en la consola, y conservar bienvenida, carga, búsqueda y parecidos.
+- [ ] Actualiza desde una carpeta anterior descomprimiendo el ZIP nuevo encima y recargando la extensión: deben conservarse ajustes, búsquedas guardadas, ocultos, votos y vigilancia.
+- [ ] Comprueba que el ZIP solo contiene los archivos de la extensión, iconos, sprites, `LEEME.md` y `PRIVACIDAD.md`; no debe incluir tests, scripts locales, `.private`, `.git` ni ZIP históricos.
+- [ ] Lee `PRIVACIDAD.md` y confirma que los permisos (`storage`, `alarms`, `notifications` y los cuatro dominios) coinciden con lo explicado.
+- [ ] Completa las pruebas manuales pendientes de 7.9 y 7.10: cuenta real, dos países/monedas, IsThereAnyDeal con clave, notificaciones, dos pestañas, 320 px, zoom al 200 %, lector de pantalla y parecidos con juegos conocidos.
+- [ ] Revisa `DISTRIBUCION.md` y prepara capturas y responsable/contacto antes de publicar. Publicar requiere decisión expresa.
+
 ## Revisión de 7.10
 
 - [ ] En **Juegos parecidos**, escribe *Disco Elysium* con un precio máximo razonable: aparecen ofertas parecidas, no el propio juego, ordenadas por parecido.

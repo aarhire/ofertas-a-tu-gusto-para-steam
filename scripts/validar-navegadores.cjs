@@ -1,7 +1,8 @@
 'use strict';
 // Windows, Node 26 y Git en PATH. Desde la raíz, node scripts/validar-navegadores.cjs
 // Valida migraciones, instalación limpia/interfaz y movimiento reducido en Chrome y Edge.
-// CHROME_BIN y EDGE_BIN permiten indicar otras instalaciones. El ZIP 6.9 es opcional.
+// --paquete[=archivo.zip] valida un ZIP limpio; CHROME_BIN y EDGE_BIN permiten otras instalaciones.
+// El ZIP 6.9 es opcional para la migración histórica.
 const assert = require('node:assert/strict');
 const { spawn, execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
@@ -9,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { setTimeout: wait } = require('node:timers/promises');
+const { filesForPackage } = require('./empaquetar.cjs');
 
 const browsers = {
   Chrome: process.env.CHROME_BIN || path.join(process.env.ProgramFiles, 'Google/Chrome/Application/chrome.exe'),
@@ -361,11 +363,40 @@ async function checkInterface() {
   };
 }
 
-async function interfaceCheck(name) {
+function listFiles(dir, base = dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listFiles(full, base));
+    else out.push(path.relative(base, full).split(path.sep).join('/'));
+  }
+  return out.sort();
+}
+
+async function interfaceCheck(name, packageFile = null) {
   const temp = tempDir('ofertas-interfaz-');
   const dir = path.join(temp, 'extension');
-  install(dir);
-  const expected = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version;
+  let expected;
+  if (packageFile) {
+    const absZip = path.resolve(root, packageFile);
+    const entries = execFileSync('tar', ['-tf', absZip], { encoding: 'utf8' })
+      .split(/\r?\n/).filter(Boolean).sort();
+    const wanted = filesForPackage().slice().sort();
+    assert.deepEqual(entries, wanted, 'El ZIP debe contener solo los archivos limpios de la extensión');
+    fs.mkdirSync(dir, { recursive: true });
+    execFileSync('tar', ['-xf', absZip, '-C', dir]);
+    assert.deepEqual(listFiles(dir), wanted, 'La extracción del ZIP no coincide con su contenido');
+    expected = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version;
+    const repoVersion = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')).version;
+    assert.equal(expected, repoVersion, 'La versión del ZIP debe coincidir con la del repositorio');
+    for (const file of wanted) {
+      assert.ok(fs.readFileSync(path.join(dir, file)).equals(fs.readFileSync(path.join(root, file))),
+        `El contenido del ZIP no coincide con el repositorio: ${file}`);
+    }
+  } else {
+    install(dir);
+    expected = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version;
+  }
   await open(name, dir, path.join(temp, 'perfil'), async (evaluate, id, _, exceptions, emulate, device) => {
     await device(800, 600);
     const result = await evaluate('(' + checkInterface.toString() + ')()');
@@ -406,17 +437,25 @@ async function interfaceCheck(name) {
     await device(800, 600);
     await wait(100);
     assert.deepEqual(exceptions, []);
-    console.log(name, 'instalación limpia e interfaz OK (800 y 320 px)', id);
+    console.log(name, packageFile ? `paquete ${path.basename(packageFile)} OK` : 'instalación limpia e interfaz OK (800 y 320 px)', id);
   });
 }
 
 async function main() {
   if (process.argv.includes('--precios')) return prices();
   if (process.argv.includes('--avisos')) return Promise.all(Object.keys(browsers).map(notifications));
+  const packageArg = process.argv.find(a => a === '--paquete' || a.startsWith('--paquete='));
+  if (packageArg) {
+    const version = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')).version;
+    const packageFile = packageArg.startsWith('--paquete=') ? packageArg.slice('--paquete='.length) :
+      `steam-ofertas-${version}.zip`;
+    if (!fs.existsSync(path.resolve(root, packageFile))) throw Error('No existe el paquete: ' + packageFile);
+    return Promise.all(Object.keys(browsers).map(name => interfaceCheck(name, packageFile)));
+  }
   const sources = ['v7.4-baseline'];
-  if (fs.existsSync(zip)) sources.push(zip);
+  if (fs.existsSync(path.join(root, zip))) sources.push(zip);
   else console.log('Sin ZIP histórico. Se omite la migración de 6.9.');
   for (const source of sources) await Promise.all(Object.keys(browsers).map(name => migration(name, source)));
-  await Promise.all(Object.keys(browsers).map(interfaceCheck));
+  await Promise.all(Object.keys(browsers).map(name => interfaceCheck(name)));
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

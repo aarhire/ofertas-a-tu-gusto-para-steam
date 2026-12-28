@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Los números identifican hitos internos. El manifiesto declara 7.10. La aprobación de la hoja de ruta no autoriza ejecutar todos los hitos.
+Los números identifican hitos internos. El manifiesto declara 8.0. La aprobación de la hoja de ruta no autoriza ejecutar todos los hitos ni publicar.
 
 | Hito | Estado | Alcance y condición de cierre |
 |---|---|---|
@@ -10,8 +10,8 @@ Los números identifican hitos internos. El manifiesto declara 7.10. La aprobaci
 | 7.7 | Validado | Cobertura de etiquetas y packs, bibliotecas parciales, duración compartida y comparación de la mejor opción individual con la combinación. Ver PRUEBAS_MANUALES.md. |
 | 7.8 | Aprobado por el propietario en rama | Primera búsqueda guiada, métricas de rendimiento, teclado, lector de pantalla, zoom y ventanas estrechas. Ver PRUEBAS_MANUALES.md. |
 | 7.9 | En validación integral | Chrome y Edge, instalación y migración, divisas, cuentas y servicios reales autorizados, alarmas y revisión final. Automatizado completado; manual pendiente. Ver PRUEBAS_MANUALES.md. |
-| 7.10 | Implementado en rama, pendiente de aprobación | Buscador de juegos parecidos por etiquetas de Steam, con presupuesto por juego y explicación de coincidencias. Ver PRUEBAS_MANUALES.md. |
-| 8.0 | Pendiente de preparación | Cerrar P0 y P1, verificar documentación, privacidad y permisos. Con aprobación, actualizar manifiesto, generar paquete limpio y comprobar su instalación. Publicar requiere otra decisión. |
+| 7.10 | Aprobado por el propietario en rama | Buscador de juegos parecidos por etiquetas de Steam, con presupuesto por juego y explicación de coincidencias. Ver PRUEBAS_MANUALES.md. |
+| 8.0 | Preparación técnica completada; validación manual y publicación pendientes | Manifiesto 8.0, paquete limpio verificado en Chrome y Edge, privacidad y permisos documentados. Publicar requiere decisión expresa. Ver PRUEBAS_MANUALES.md. |
 
 ## P3 · Propuestas futuras pendientes de aprobación
 

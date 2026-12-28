@@ -2,7 +2,15 @@
 
 Estos hitos internos describen el código disponible. No acreditan publicaciones en tiendas.
 
-## 7.10 · Juegos parecidos · En revisión
+## 8.0 · Cierre y paquete limpio · Preparación técnica
+
+- Versión 8.0. El manifiesto declara 8.0 y el pie de página lo refleja; no cambian permisos, dominios, iconos ni servicio de fondo.
+- Paquete limpio. `scripts/empaquetar.cjs` genera `steam-ofertas-8.0.zip` con los archivos de la extensión, iconos, sprites, `LEEME.md` y `PRIVACIDAD.md`, sin tests, scripts locales, copias privadas ni ZIP históricos.
+- Validación del paquete. `scripts/validar-navegadores.cjs --paquete` extrae el ZIP, comprueba la lista exacta de archivos y lo instala en Chrome y Edge comprobando versión 8.0, interfaz, sección de parecidos, 800/320 px, movimiento reducido y ausencia de excepciones.
+- Privacidad y distribución. Nuevo `PRIVACIDAD.md` con datos tratados, permisos y límites; `DISTRIBUCION.md` recoge texto de ficha, permisos, capturas pendientes y decisión expresa de publicación.
+- Suite local 251/251 y sintaxis limpia, incluida una prueba de lista blanca del paquete. Queda pendiente la validación manual con cuenta/servicios reales, lector de pantalla y zoom, y la decisión expresa de publicar.
+
+## 7.10 · Juegos parecidos · Validado en rama
 
 - Buscador de parecidos. Nueva sección **Juegos parecidos**: el usuario escribe un juego de referencia y se resuelve su ficha pública en Steam. Se recomiendan juegos sueltos buscando por las etiquetas principales del juego de referencia (hasta 3), dentro del país y precio máximo actuales, estén o no de oferta; el límite se aplica a cada juego, no al total.
 - Explicación y reglas. `Gustos.similarity` pondera más las etiquetas específicas y las primeras de Steam que las genéricas, y devuelve las coincidencias principales. La referencia prefiere el juego base o remasterizado frente a una secuela cuando la consulta no indica número. Se excluyen el propio juego de referencia, packs, juegos ocultos y poseídos; los filtros de ofertas y de resultado no bloquean esta búsqueda y se reinician al iniciarla. Un estado visible junto al campo muestra errores, progreso y resultados; si falla, no se restaura la lista anterior; la tarjeta muestra «Parecido a …» y el porcentaje, y la lista se puede ordenar por parecido.

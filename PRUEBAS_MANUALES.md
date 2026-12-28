@@ -1,6 +1,26 @@
 # Verificaciones del proyecto
 
-## 7.10 en revisión
+## 8.0 en preparación
+
+### Regresiones, paquete y navegadores
+
+Desde la raíz, en PowerShell con Node 26 y Git en PATH, se ejecutó la suite con `node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cjs`: **251/251 pruebas superadas** y ninguna omitida. Los archivos JavaScript principales y los scripts nuevos pasaron `node --check`. La nueva prueba `tests/paquete80.test.cjs` comprueba la lista blanca de 18 archivos del paquete y que no incluya tests, scripts, `.private`, `.git`, `.commandcode` ni ZIP históricos.
+
+Se ejecutó `node scripts/empaquetar.cjs`: `steam-ofertas-8.0.zip` contiene 18 archivos (99735 bytes), SHA-256 `dc3d80b29f42fa97f30b33f16cf9e305087875a615d5a263f782fb45c2e73902`, con la extensión, iconos, cuatro SVG, `LEEME.md` y `PRIVACIDAD.md`; sin tests, scripts, `.private`, `.git` ni ZIP históricos.
+
+Se ejecutó `node scripts/validar-navegadores.cjs --paquete` con Chrome 159.0.8154.113 y Edge 159.0.4402.78: ambos extraen el ZIP, comprueban que la lista y el contenido de cada archivo coinciden con el repositorio, que la versión del ZIP coincide con la del manifiesto y lo cargan como extensión limpia en 8.0, con versión y pie 8.0, sección de parecidos, 800/320 px, movimiento reducido y sin excepciones no capturadas. La forma `--paquete=archivo.zip` se comprueba también tras la revisión independiente.
+
+### Informe real del propietario (28 de diciembre de 2026)
+
+Se recibió un informe de la extensión v8.0 en Chrome 159 en España con acceso mediante API key y 24 juegos vigilados. La última búsqueda, con precio máximo 100 €, packs activados y filtros `minReviews=500` y `minUser=70`, encontró 2648 ofertas y mostró 1722 en 13 s, con 32 consultas de catálogo, 0 aciertos de caché, 23 lotes de etiquetas y 26,2 MB de memoria. El informe indica resultados parciales y errores históricos 429 de Steam (el último, a las 15:10; la búsqueda fue a las 16:09). Al ser parcial, la búsqueda no se guarda en caché, lo que explica los 0 aciertos de caché. No aparecen claves, cookies ni identificadores personales en el informe. Queda pendiente repetir cuando Steam no limite las consultas y comprobar el texto de aviso de la búsqueda incompleta si vuelve a ocurrir.
+
+### Documentación y límites
+
+Se añadieron `PRIVACIDAD.md` (datos tratados, permisos, servicios externos y conservación) y `DISTRIBUCION.md` (borrador de ficha, permisos, capturas pendientes y decisión expresa de publicación). No se añadieron permisos, dominios ni servicio de fondo.
+
+Quedan pendientes las pruebas manuales con cuenta/servicios reales, lector de pantalla, zoom al 200 %, notificaciones visuales/sonoras, capturas y la revisión del responsable/contacto antes de publicar. Publicar o distribuir requiere una decisión expresa del propietario.
+
+## 7.10 validado en rama
 
 ### Regresiones y sintaxis
 
