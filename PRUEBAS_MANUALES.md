@@ -6,7 +6,7 @@
 
 Desde la raíz, en PowerShell con Node 26 y Git en PATH, se ejecutó la suite con `node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cjs`: **251/251 pruebas superadas** y ninguna omitida. Los archivos JavaScript principales y los scripts nuevos pasaron `node --check`. La nueva prueba `tests/paquete80.test.cjs` comprueba la lista blanca de 18 archivos del paquete y que no incluya tests, scripts, `.private`, `.git`, `.commandcode` ni ZIP históricos.
 
-Se ejecutó `node scripts/empaquetar.cjs`: `steam-ofertas-8.0.zip` contiene 18 archivos (101433 bytes), SHA-256 `92fed17737907b59af0bf04e233afa177ff9df2f18c95ef43b52dd2e5655bcb1`, con la extensión, iconos, cuatro SVG, `LEEME.md` y `PRIVACIDAD.md`; sin tests, scripts, `.private`, `.git` ni ZIP históricos.
+Se ejecutó `node scripts/empaquetar.cjs`: `steam-ofertas-8.0.zip` contiene 18 archivos (101424 bytes), SHA-256 `7e139b449e075236211c431630226194b7a7c0231aab57ac0f9fda0dc4bedb33`, con la extensión, iconos, cuatro SVG, `LEEME.md` y `PRIVACIDAD.md`; sin tests, scripts, `.private`, `.git` ni ZIP históricos.
 
 Se ejecutó `node scripts/validar-navegadores.cjs --paquete` con Chrome 159.0.8154.113 y Edge 159.0.4402.78: ambos extraen el ZIP, comprueban que la lista y el contenido de cada archivo coinciden con el repositorio, que la versión del ZIP coincide con la del manifiesto y lo cargan como extensión limpia en 8.0, con versión y pie 8.0, sección de parecidos, 800/320 px, movimiento reducido y sin excepciones no capturadas. La forma `--paquete=archivo.zip` se comprueba también tras la revisión independiente.
 

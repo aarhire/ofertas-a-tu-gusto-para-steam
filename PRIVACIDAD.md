@@ -1,6 +1,8 @@
 # Privacidad y permisos · Ofertas a tu gusto para Steam
 
-Política de privacidad y explicación de permisos para la versión 8.0. Si la extensión se distribuye en una tienda, el responsable y un medio de contacto figuran en la ficha de la tienda.
+Política de privacidad y explicación de permisos para la versión 8.0.
+
+**Responsable:** Adrián Arhire · Contacto: adrianarhire03@gmail.com
 
 ## Resumen
 
@@ -47,4 +49,4 @@ No se solicita permiso de cookies. La extensión no lee cookies directamente ni 
 - Los datos locales permanecen en tu perfil del navegador hasta que los borres o desinstales la extensión.
 - Las cachés tienen caducidad y se reemplazan al repetir búsquedas.
 - No hay cuentas propias, servidores de sincronización ni venta de datos.
-- Si la extensión se publica en una tienda, la ficha indicará el responsable y un medio de contacto válido para consultas de privacidad.
+- Para ejercer tus derechos o hacer consultas de privacidad, escribe a adrianarhire03@gmail.com.
