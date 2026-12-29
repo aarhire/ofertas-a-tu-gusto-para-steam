@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ofertas a tu gusto para Steam",
-  "version": "6.9",
+  "version": "8.0",
   "description": "Pon un precio máximo y ordena las ofertas de Steam según lo que más juegas. Vigila precios de tu lista.",
   "permissions": [
     "storage",

@@ -6,7 +6,7 @@ const path = require('node:path');
 const Gustos = require('../gustos.js');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const item = (id, tagList, pct = 100) => ({ id, tagList, pct });
-const deal = (id, offN = 50) => ({ id, name: 'Juego ' + id, price: 4, pct: 90, offN });
+const deal = (id, offN = 50) => ({ id, name: 'Juego ' + id, price: 4, currency: 'EUR', pct: 90, offN });
 const tags = ['Indie', 'City Builder', 'Puzzle', 'Stealth', 'RPG', 'Action', 'Horror'];
 const dictionary = Object.fromEntries(tags.map((name, i) => [name.toLowerCase(), { name, id: i + 1 }]));
 

@@ -1,6 +1,14 @@
 # Ofertas a tu gusto para Steam
 
-## Seguridad y ajustes en el hito interno 7.5
+## Precios, avisos y presupuesto
+
+Escribe un precio positivo con hasta dos decimales antes de vigilar o importar deseados. Si dejas el campo vacío o escribes letras, se avisa del error. Si editas un objetivo y el importe es inválido, se conserva el anterior. Se avisa al alcanzar el objetivo o bajar de él. Si el precio vuelve a superarlo, se reactiva el aviso para la siguiente bajada hasta el límite.
+
+El aviso diario utiliza el país y el máximo de la última búsqueda de ofertas. Repite la búsqueda después de cambiar de país. Si ves «Búsqueda incompleta», algunas páginas o precios quedaron sin verificar. Puedes consultar los datos confirmados y repetir la búsqueda más tarde.
+
+El panel **Combinar ofertas con mi presupuesto** compara la combinación con la mejor opción individual en los seis criterios. Con **Duración** indica cuántos juegos filtrados tienen duración conocida; los packs muestran cuántos juegos se analizan (hasta 5). Las etiquetas seleccionadas o excluidas se consultan aunque el lote inicial no las incluyera, y las bibliotecas familiares vacías o inaccesibles se señalan como comparación parcial.
+
+## Seguridad y ajustes
 
 - Si tu SteamID configurado difiere de la sesión, la extensión omite los datos de tienda de la otra cuenta. Si cambias de cuenta, vacía el identificador anterior y la clave manual para usar la detección automática. Vuelve a buscar.
 - Para cambiar tu wishlist, abre la ficha oficial desde la tarjeta y comprueba la cuenta allí. Repite la búsqueda después de modificar la lista.
@@ -9,11 +17,11 @@
 
 Extensión de navegador que ordena las ofertas de Steam según lo que más juegas, hasta el precio máximo que tú indiques. Es una versión de pruebas: algunas funciones usan direcciones internas de Steam que no son oficiales y pueden fallar o cambiar sin aviso.
 
-## En desarrollo después de 6.9
+## Funciones principales
 - Usa **Más como este** o **Menos como este** para ajustar la afinidad. Repite el voto para quitarlo o pulsa **Restablecer valoraciones** para retirar todos los votos locales. Se conservan la biblioteca, la wishlist, la vigilancia y los filtros.
 - En **Resultados**, abre **Combinar ofertas con mi presupuesto** para elegir qué quieres maximizar.
 
-### Filtros y cooperación en desarrollo para 7.4
+### Filtros y cooperación
 
 Abre **Idiomas, cooperación y características** en **Buscar ofertas** o pulsa **Ajustar características** en los resultados. Los cambios se aplican de inmediato a todas las páginas de ofertas, búsquedas por nombre y juegos en común. También afectan a **Copiar lista**, la comparación de mínimos y el cálculo de presupuesto. El aviso diario mantiene sus propios criterios.
 
@@ -56,9 +64,9 @@ El panel usa todas las páginas filtradas de la última búsqueda de ofertas. De
 
 El cálculo es local y admite hasta 20 000 filas. Cantidad y variedad ordenan por precio. Los demás criterios usan una tabla cuando el conjunto supera el presupuesto. Si hacen falta más de 1 000 000 de columnas o 25 000 000 de celdas, el panel pide reducir el presupuesto o aplicar más filtros.
 
-Pruebas locales con datos simulados en `node --test --test-isolation=none tests/hito-7.3.test.cjs`. Queda pendiente contrastar el precio tachado en Chromium y comprobar si alguna fila real aporta duración en minutos (`data-duration-minutes`). Sin ese dato, el panel indica que no hay juegos con duración conocida.
+Las pruebas locales del proyecto usan datos simulados y no se incluyen en el ZIP distribuido. Queda pendiente contrastar el precio tachado en Chromium y comprobar si alguna fila real aporta duración en minutos (`data-duration-minutes`). Sin ese dato, el panel indica que no hay juegos con duración conocida.
 
-### Calidad de la oferta en desarrollo para 7.2
+### Calidad de la oferta
 
 En **Resultados** puedes ordenar por tres criterios. También se muestran en las tarjetas y al copiar la lista.
 
@@ -76,9 +84,9 @@ Con clave se consultan los identificadores de los juegos con precio de la págin
 
 El filtro también se aplica al presupuesto y a **Copiar lista**. Se guarda con la búsqueda y se puede desmarcar o quitar con **Limpiar filtros de resultados** si la lista queda vacía. La búsqueda por nombre empieza con el filtro desmarcado.
 
-Pruebas locales con datos simulados en `node --test --test-isolation=none tests/hito-7.2.test.cjs`. Queda pendiente contrastar en Chromium los importes, la tienda y la cobertura con las respuestas reales de Steam e IsThereAnyDeal en distintos países.
+Las pruebas locales del proyecto usan datos simulados y no se incluyen en el ZIP distribuido. Queda pendiente contrastar en Chromium los importes, la tienda y la cobertura con las respuestas reales de Steam e IsThereAnyDeal en distintos países.
 
-### Interfaz en desarrollo para 7.1
+### Interfaz
 
 La barra de navegación lleva a las ofertas, la búsqueda por nombre, tus gustos, los resultados, la vigilancia y los avisos. Los datos de cuenta y familia están en **Cuenta y biblioteca familiar**. Los filtros de valoración, descuento y año se despliegan dentro de **Buscar ofertas**. El botón **Diagnóstico** está en **Avisos y copia de seguridad**.
 
@@ -100,7 +108,7 @@ Los perfiles son formas de ponderar la misma biblioteca. Comparten los votos, la
 
 El aviso diario se recalcula al guardar o seleccionar un perfil si esta pestaña conserva la última búsqueda de ofertas. En otro caso, vuelve a buscar ofertas para actualizarlo. La copia de ajustes incluye la vista, los nombres de perfiles, los pesos y las etiquetas ajustadas manualmente. El historial calculado y las claves quedan fuera de la copia.
 
-Las pruebas locales de interfaz se ejecutan con `node --test --test-isolation=none tests/hito-7.1.test.cjs`. Simulan el navegador y las respuestas externas. Sigue pendiente comprobar en Chromium el diseño a 320 píxeles y con zoom al 200 %, el recorrido completo por teclado y lector de pantalla, y la cancelación durante una descarga real.
+Las pruebas locales de interfaz simulan el navegador y las respuestas externas; no forman parte del ZIP distribuido. Sigue pendiente comprobar en Chromium el diseño a 320 píxeles y con zoom al 200 %, el recorrido completo por teclado y lector de pantalla, y la cancelación durante una descarga real.
 
 ### Cómo se calcula la afinidad
 
@@ -120,7 +128,7 @@ Un juego de tu wishlist suma hasta 10 puntos, incluso fuera de la muestra de 12.
 
 **El aviso diario** usa el país, el precio máximo y el perfil de la última búsqueda de ofertas, además de tus votos actuales. Compara el porcentaje redondeado que ves en pantalla con el umbral. Omite juegos sin afinidad calculable, ocultos y poseídos conocidos. Si Steam devuelve etiquetas distintas o parciales, puede cambiar la puntuación. Repite la búsqueda para actualizar el historial y los cambios hechos directamente en Steam. Si el navegador rechaza la notificación, la extensión puede reintentarla.
 
-La copia de ajustes incluye los votos locales y sus etiquetas. El perfil calculado y los identificadores de deseados usados por el aviso se quedan en el almacenamiento local. Para probar la personalización con respuestas simuladas, ejecuta `node --test --test-isolation=none tests/hito-7.0.test.cjs`. La comprobación de Steam y las notificaciones reales en Chromium sigue pendiente.
+La copia de ajustes incluye los votos locales y sus etiquetas. El perfil calculado y los identificadores de deseados usados por el aviso se quedan en el almacenamiento local. Para probar la personalización con respuestas simuladas, ejecuta `node --test --test-isolation=none tests/hito-7.0.test.cjs`. Se comprobaron precios públicos de Steam y avisos locales mediante las API de Chrome y Edge. Consulta PRUEBAS_MANUALES.md para conocer el alcance.
 
 ## Cambios de la versión 6.9
 - La caché reutiliza búsquedas completas con un presupuesto igual o superior en el mismo país. Conserva hasta seis entradas y 4 MiB durante tres horas. Los juegos y los packs se guardan por separado. Si falta una página, la extensión vuelve a consultar esa categoría en la siguiente búsqueda.
@@ -143,9 +151,9 @@ La copia de ajustes incluye los votos locales y sus etiquetas. El perfil calcula
 > Es normal que el navegador avise de «extensiones en modo desarrollador» cada vez que lo abras. No es un virus: es porque la extensión no viene de la tienda oficial.
 
 ## Primer uso
-1. Lee la pantalla de bienvenida y pulsa **Entendido**.
-2. Deja **SteamID64** y **API key** en blanco para usar tu sesión. Puedes dejar cerrado el panel de cuenta.
-3. Elige tu **país**, escribe un **precio máximo** y pulsa **Buscar ofertas**.
+1. Lee la pantalla de bienvenida y pulsa **Empezar: buscar ofertas** (o **Entendido**). El foco pasa al precio máximo sin iniciar ninguna consulta.
+2. Deja **SteamID64** y **API key** en blanco para usar tu sesión. Puedes dejar cerrado el panel de cuenta; también puedes buscar sin sesión.
+3. Elige tu **país**, escribe un **precio máximo** y pulsa **Buscar ofertas** (también desde el estado vacío o con Intro en los filtros de precio y año).
 4. La primera búsqueda tarda más. Después los datos se guardan 3 horas y repetir es casi instantáneo. El botón **Actualizar datos** fuerza una descarga nueva.
 
 ## Actualizar sin perder tus datos
@@ -159,8 +167,9 @@ Antes de una actualización grande puedes usar **Avisos y copia de seguridad →
 ## Qué hace
 - Ordena ofertas por **afinidad** con tus etiquetas más jugadas, con explicación («Encaja por…», «Se parece a…»).
 - Filtros: etiquetas (incluir y excluir), tipo (indie / AA / AAA, estimado), año, valoración de usuarios, nota de prensa, descuento mínimo, packs.
-- **★ Vigilar**: te avisa con una notificación cuando un juego baja de tu precio.
+- **★ Vigilar**: te avisa con una notificación cuando un juego alcanza tu límite o baja de él.
 - **♡ Gestionar wishlist en Steam** abre la ficha oficial en otra pestaña.
+- **Juegos parecidos**: escribe un juego de referencia y busca parecidos por etiquetas dentro de tu país y precio máximo por juego, estén o no de oferta.
 - **Aviso diario** de ofertas nuevas que encajen contigo, búsquedas guardadas, vista compacta y copia de seguridad de ajustes.
 
 ## Privacidad y límites
@@ -168,6 +177,7 @@ Antes de una actualización grande puedes usar **Avisos y copia de seguridad →
 - Tus ajustes y, si la usas, tu API key se guardan en el almacenamiento local del navegador, **sin cifrar**.
 - Los datos solo se envían a Steam, SteamSpy e IsThereAnyDeal. No hay ningún servidor propio.
 - La copia de ajustes puede contener identificadores personales. Las copias anteriores a la 6.9 también pueden contener claves API. Guárdalas en privado. Si reinstalas, vuelve a introducir las claves que necesites.
+- Consulta **PRIVACIDAD.md** en la carpeta de la extensión para ver los datos tratados, los permisos y los servicios externos.
 - Si haces muchas consultas seguidas, Steam puede **limitar tu conexión un rato** (verás «Access Denied»). Espera unos minutos y no uses VPN.
 
 ## Problemas frecuentes

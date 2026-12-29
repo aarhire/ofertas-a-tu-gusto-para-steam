@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const html = read('app.html');
 const tick = () => new Promise(resolve => setImmediate(resolve));
-const game = id => ({ id: String(id), name: 'Juego ' + id, price: 4, offN: 50, pct: 100,
+const game = id => ({ id: String(id), name: 'Juego ' + id, price: 4, currency: 'EUR', offN: 50, pct: 100,
   url: 'https://store.steampowered.com/app/' + id, img: '', orig: 8 });
 const dictionary = { puzzle: { id: 1, name: 'Puzzle' }, stealth: { id: 2, name: 'Stealth' } };
 const library = [{ appid: 11, name: 'Uno', playtime_forever: 600 },
@@ -73,7 +73,10 @@ async function page(initial = {}) {
   ctx.parseRows = rows => ({ items: rows, count: rows.length });
   const fetchSearch = ctx.fetchSearch;
   ctx.fetchSearch = async url => {
-    const rows = url.includes('category1=996') ? [] : [game(1), game(2)];
+    let rows = url.includes('category1=996') ? [] : [game(1), game(2)];
+    const tag = /[?&]tags=(\d+)/.exec(url)?.[1];
+    if (tag === '1') rows = rows.filter(g => g.id === '1');
+    else if (tag === '2') rows = rows.filter(g => g.id === '2');
     return { html: rows, total: rows.length };
   };
   return { ctx, nodes, state, run, document, events, fetchSearch };
@@ -209,7 +212,7 @@ test('teclado de etiquetas, estado vacío, foco al paginar y tras recalcular vot
   assert.equal(n.q.attributes['aria-activedescendant'], undefined);
   n.q.handlers.keydown(key('ArrowDown'));
   n.q.handlers.keydown(key('Enter'));
-  await tick();
+  for (let i = 0; i < 10 && run('filtered().length') !== 1; i++) await tick();
   assert.equal(run('filtered().length'), 1);
   n.q.value = 'nada';
   n.q.oninput();

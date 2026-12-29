@@ -1,6 +1,4 @@
-// Las peticiones a Steam salen con tus cookies, como si navegaras tú (sin ellas parecen un robot)
-const _fetch = window.fetch.bind(window);
-window.fetch = (u, o = {}) => _fetch(u, String(u).includes('steampowered.com') ? Object.assign({ credentials: 'include' }, o) : o);
+// Las lecturas de sesión piden cookies explícitamente; el resto omite credenciales.
 const $ = id => document.getElementById(id);
 function sleep(ms, job) {
   check(job);
@@ -19,9 +17,17 @@ const curSym = () => new Intl.NumberFormat('es-ES', { style: 'currency', currenc
 const setCur = () => { $('cursym').textContent = curSym(); renderWish(); };
 const secs = x => Math.round((x || 0) / 1000) + ' s';
 const num = s => parseFloat(String(s).replace(',', '.'));
-const safeImg = u => /^https:\/\//.test(u || '') ? u : '';
+const safeImg = u => {
+  if (typeof u !== 'string') return '';
+  try {
+    const url = new URL(u);
+    return url.protocol === 'https:' &&
+      (/(^|\.)steamstatic\.com$/i.test(url.hostname) || url.hostname.toLowerCase() === 'store.steampowered.com')
+      ? u : '';
+  } catch { return ''; }
+};
 // Steam mete manejadores inline (onmouseover…) en su HTML; Chrome los bloquea en extensiones, así que se quitan
-const clean = h => String(h || '').replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*')/gi, '');
+const clean = h => String(h || '').replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
 
 // Lee JSON; si Steam devuelve su página de "Access Denied" lo explica en vez de dar un error críptico
 const denied = t => /access denied|^\s*<html/i.test(String(t).slice(0, 300));
@@ -40,7 +46,7 @@ const CONC = 5, CACHE_MS = 3 * 3600 * 1000, BUNDLE_APPS = 5, META_CAP = 60;
 let fullTags = false;   // true cuando cada juego trae todas sus etiquetas
 let allTagNames = [], queriedTags = new Set(), runM = 0;   // etiquetas de Steam, las ya cruzadas y el precio de la última búsqueda
 let blocked = 0;   // peticiones seguidas rechazadas por Steam (403/429)
-let cache = {}, meta = {}, done = [], sel = [], page = 1, ctx = null, wish = [], wishPrices = {}, excl = [], hidden = new Set(), mode = 'deals', lows = {};
+let cache = {}, meta = {}, done = [], sel = [], page = 1, ctx = null, wish = [], wishPrices = {}, excl = [], hidden = new Set(), mode = 'deals', lows = {}, similarQuery = '';
 // lastError solo está disponible dentro del callback. No propagar su contenido.
 class StorageError extends Error {}
 async function localOperation(method, data) {
@@ -77,19 +83,43 @@ window.addEventListener('unhandledrejection', ev => {
 });
 const status = t => $('status').textContent = t;
 let barNow = 0, DP = { done: 0, planned: 0 }, TP = { done: 0, planned: 0 };
+const CAMEOS = ['caballero', 'exploradora', 'robot', 'criatura'].map(name => ({
+  name, url: 'sprites/' + name + '.svg'
+}));
+let cameoLast = -1;
+const pickCameo = () => {
+  let i = Math.min(CAMEOS.length - 1, Math.max(0, Math.floor(Math.random() * CAMEOS.length)));
+  if (i === cameoLast) i = (i + 1) % CAMEOS.length;
+  cameoLast = i;
+  return CAMEOS[i];
+};
 const setBar = p => {
   barNow = p;
   const percent = Math.round(Math.min(100, p));
   $('barfill').style.width = Math.max(2, Math.min(100, p)) + '%';
   $('pct').textContent = percent + '%';
   $('progress').setAttribute?.('aria-valuenow', String(percent));
+  $('cameo')?.style?.setProperty?.('--p', String(percent));
 };
 const setBarMax = p => { if (p > barNow) setBar(p); };   // la barra nunca retrocede
-const loader = on => { $('loader').hidden = !on; if (on) setBar(0); };
+const loader = on => {
+  $('loader').hidden = !on;
+  if (!on) return;
+  setBar(0);
+  const cameo = $('cameo');
+  if (!cameo) return;
+  const choice = pickCameo();
+  cameo.setAttribute?.('data-personaje', choice.name);
+  if (!cameo.style) return;
+  cameo.style.backgroundImage = `url("${choice.url}")`;
+  cameo.style.animation = 'none';
+  void cameo.offsetWidth;
+  cameo.style.animation = '';
+};
 const setBusy = b => {
   for (const id of ['go', 'sbtn', 'imp', 'fresh', 'cc', 'packs', 'saved', 'ssave', 'sdel',
     'profile', 'profileEditor', 'newProfile', 'diag', 'bimp', 'kind', 'q', 'qx', 'resetVotes',
-    'common', 'commonScope', 'featureFields',
+    'common', 'commonScope', 'featureFields', 'emptyGo', 'sim', 'simbtn',
     'sid', 'key', 'fam', 'itad', 'max', 'minUser', 'minOff', 'minPress', 'yFrom', 'yTo', 's']) $(id).disabled = b;
 };
 
@@ -101,15 +131,16 @@ function check(job) {
 }
 function request(job) {
   check(job);
-  return job?.signal ? { signal: job.signal } : {};
+  return { credentials: 'omit', ...(job?.signal ? { signal: job.signal } : {}) };
 }
 function startSearch(type) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  const job = { controller, signal: controller?.signal, type, selected: [], staged: {}, details: new Map() };
+  const job = { controller, signal: controller?.signal, type, selected: [], staged: {}, details: new Map(),
+    stats: { requests: 0, cacheHits: 0, bulkBatches: 0 } };
   if (done.length || ctx) {
     job.previous = { ctx, mode, done, cache, meta, sel, page, runM, searchBudget, autoSort,
-      fullTags, queriedTags, partialSearch, lows, historyFailed, onlyLows: $('onlyLows').checked,
-      sort: $('sort').value, q: $('q').value, qx: $('qx').value };
+      fullTags, queriedTags, partialSearch, lows, historyFailed, similarQuery,
+      onlyLows: $('onlyLows').checked, sort: $('sort').value, q: $('q').value, qx: $('qx').value };
   }
   searchJob = job;
   mode = type;
@@ -163,7 +194,7 @@ function cancelSearch() {
   ctx = null;
   if (previous) {
     ({ ctx, mode, done, cache, meta, sel, page, runM, searchBudget, autoSort,
-      fullTags, queriedTags, partialSearch, lows, historyFailed } = previous);
+      fullTags, queriedTags, partialSearch, lows, historyFailed, similarQuery } = previous);
     for (const id of ['sort', 'q', 'qx']) $(id).value = previous[id];
     $('onlyLows').checked = previous.onlyLows;
     $('retry').href = searchAnchor();
@@ -173,7 +204,7 @@ function cancelSearch() {
   if (done.length) view();
   status(done.length ? 'Búsqueda cancelada. Se muestran los resultados anteriores.' :
     'Búsqueda cancelada. Puedes iniciar otra búsqueda.');
-  $(job.type === 'deals' ? 'go' : job.type === 'common' ? 'common' : 's').focus?.();
+  $(job.type === 'deals' ? 'go' : job.type === 'common' ? 'common' : job.type === 'similar' ? 'sim' : 's').focus?.();
 }
 async function commitSearch(job, data) {
   check(job);
@@ -269,13 +300,16 @@ async function owned(sid, cred, job) {
   return games;
 }
 async function familyOwned(ids, cred, job) {
-  const libraries = [], fails = [];
+  const libraries = [], fails = [], empty = [];
   for (const id of ids) {
     check(job);
-    try { libraries.push(new Set((await owned(id, cred, job)).map(g => String(g.appid)))); }
-    catch (e) { check(job); fails.push(id); }
+    try {
+      const games = await owned(id, cred, job);
+      libraries.push(new Set(games.map(g => String(g.appid))));
+      if (!games.length) empty.push(id);
+    } catch (e) { check(job); fails.push(id); }
   }
-  return { libraries, fails };
+  return { libraries, fails, empty };
 }
 // Con la sesión de Steam abierta en el navegador no hace falta API key: Steam da un token temporal
 async function authInfo(job) {
@@ -310,10 +344,11 @@ async function sessionData(sid, session, job) {
 async function familyShared(sid, cred, job, owners) {   // biblioteca familiar detectada sola
   if (!cred.token) return [];
   try {
-    const g = await getJson(`https://api.steampowered.com/IFamilyGroupsService/GetFamilyGroupForUser/v1/?access_token=${cred.token}&steamid=${sid}`, request(job));
+    const token = encodeURIComponent(cred.token);
+    const g = await getJson(`https://api.steampowered.com/IFamilyGroupsService/GetFamilyGroupForUser/v1/?access_token=${token}&steamid=${encodeURIComponent(sid)}`, request(job));
     const gid = g.response && g.response.family_groupid;
     if (!gid) return [];
-    const s = await getJson(`https://api.steampowered.com/IFamilyGroupsService/GetSharedLibraryApps/v1/?access_token=${cred.token}&family_groupid=${gid}&steamid=${sid}&include_own=true`, request(job));
+    const s = await getJson(`https://api.steampowered.com/IFamilyGroupsService/GetSharedLibraryApps/v1/?access_token=${token}&family_groupid=${encodeURIComponent(gid)}&steamid=${encodeURIComponent(sid)}&include_own=true`, request(job));
     const apps = s.response?.apps || [];
     if (owners) for (const app of apps) {
       if (!Array.isArray(app?.owner_steamids)) continue;
@@ -324,31 +359,39 @@ async function familyShared(sid, cred, job, owners) {   // biblioteca familiar d
       }
     }
     return apps.map(x => String(x.appid));
-  } catch (e) { return []; }
+  } catch (e) {
+    if (job?.signal?.aborted) throw e;
+    return Object.assign([], { failed: true });
+  }
 }
 
 function parseRows(html) {
+  const packLimit = typeof BUNDLE_APPS === 'number' ? BUNDLE_APPS : 5;
   const doc = new DOMParser().parseFromString(clean(html), 'text/html');
   const rows = [...doc.querySelectorAll('a.search_result_row')];
+  let rejected = 0;
   const items = rows.map(a => {
     const bid = a.dataset.dsBundleid;
-    const ids = (a.dataset.dsAppid || '').split(',').filter(Boolean);
+    const tokens = (a.dataset.dsAppid || '').split(',').filter(Boolean);
+    const ids = tokens.filter(id => /^[1-9]\d{0,9}$/.test(id));
     const p = a.querySelector('[data-price-final]');
     const rawPrice = p?.dataset.priceFinal;
-    const currency = REGIONS[cc][1];
-    const declared = p?.dataset.priceCurrency || p?.dataset.currency || a.dataset.priceCurrency || a.dataset.currency;
-    const validPrice = /^\d+$/.test(rawPrice) && Number.isSafeInteger(Number(rawPrice)) &&
-      (!declared || declared.trim().toUpperCase() === currency) &&
-      Ofertas.matchesCurrency(a.querySelector('.discount_final_price')?.textContent, currency);
+    const label = a.querySelector('.discount_final_price')?.textContent;
+    const money = Ofertas.steamPrice(cc, rawPrice, label,
+      [p?.dataset.priceCurrency, p?.dataset.currency, a.dataset.priceCurrency, a.dataset.currency],
+      [p?.dataset.country, p?.dataset.cc, p?.dataset.region, a.dataset.country, a.dataset.cc, a.dataset.region]);
+    const rawText = typeof rawPrice === 'string' ? rawPrice.trim() : '';
+    const claimed = (rawText !== '' && rawText !== '—' && rawText !== '-') || /\d/.test(label || '');
+    const invalidPrice = money.price === null && money.pendingCents == null && claimed;
     const discount = p?.dataset.discount;
     const minutes = a.dataset.durationMinutes;
     const rev = (a.querySelector('.search_review_summary')?.dataset.tooltipHtml || '');
     const y = (a.querySelector('.search_released')?.textContent || '').match(/\b(?:19|20)\d{2}\b/);
     const it = {
-      price: validPrice ? Number(rawPrice) / 100 : null, currency,
-      originalCents: validPrice ? Ofertas.originalCents(p.dataset.priceOriginal,
-        a.querySelector('.discount_original_price')?.textContent, currency) : null,
-      durationMinutes: /^\d+$/.test(minutes) && Number.isSafeInteger(+minutes) && +minutes > 0 ? +minutes : null,
+      ...money,
+      originalCents: money.currency ? Ofertas.originalCents(p.dataset.priceOriginal,
+        a.querySelector('.discount_original_price')?.textContent, money.currency) : null,
+      durationMinutes: Filtros.duration(minutes),
       name: a.querySelector('.title')?.textContent.trim() || '',
       off: a.querySelector('.discount_pct')?.textContent.trim() || (/^\d{1,3}$/.test(discount) ? `${discount}%` : ''),
       ...Filtros.reviews(rev),
@@ -362,18 +405,27 @@ function parseRows(html) {
       if (value === 'true' || value === 'false') it[key] = value === 'true';
     }
     it.offN = Ofertas.discount(it);
+    if (it.offN === null || (discount != null && (!/^\d{1,3}$/.test(discount) || it.offN !== Number(discount)))) {
+      it.off = '';
+      it.offN = null;
+    }
     it.orig = it.price != null ? (it.offN > 0 && it.offN < 100 ? it.price / (1 - it.offN / 100) : it.price) : null;
-    if (bid) return Object.assign(it, {
-      id: 'b' + bid, bundle: true, apps: ids, url: `https://store.steampowered.com/bundle/${bid}`,
-      img: a.querySelector('.search_capsule img')?.getAttribute('src') || a.querySelector('img')?.getAttribute('src') || '', badge: ids.length ? `Pack de ${ids.length} juegos` : 'Pack'
-    });
-    if (ids.length !== 1) return null;
+    if (bid) {
+      if (invalidPrice) rejected++;
+      return Object.assign(it, {
+        id: 'b' + bid, bundle: true, apps: ids, url: `https://store.steampowered.com/bundle/${bid}`,
+        img: a.querySelector('.search_capsule img')?.getAttribute('src') || a.querySelector('img')?.getAttribute('src') || '',
+        badge: ids.length ? `Pack de ${ids.length} juegos${ids.length > packLimit ? ` · se analizan ${packLimit}` : ''}` : 'Pack'
+      });
+    }
+    if (ids.length !== 1 || ids.length !== tokens.length) return null;
+    if (invalidPrice) rejected++;
     return Object.assign(it, {
       id: ids[0], url: `https://store.steampowered.com/app/${ids[0]}`,
       img: a.querySelector('.search_capsule img')?.getAttribute('src') || `https://cdn.cloudflare.steamstatic.com/steam/apps/${ids[0]}/header.jpg`
     });
   }).filter(Boolean);
-  return { items, count: rows.length };
+  return { items, count: rows.length, rejected };
 }
 
 let partialSearch = false, gap = 200, lanes = 3, searchCount = 500;
@@ -394,49 +446,62 @@ async function paced(fn, job) {
 }
 
 async function fetchSearch(u, job) {
-  let status = 0;
-  for (const wait of [0, 4000, 12000]) {
-    if (wait) await sleep(wait, job);
-    const r = await fetch(u, request(job)), txt = await r.text();
+  check(job);
+  if (job?.stats) job.stats.requests++;
+  try {
+    return await Red.catalog(u, job?.signal);
+  } catch (e) {
     check(job);
-    status = r.status;
-    if (r.ok) {
-      try {
-        const j = JSON.parse(txt);
-        if (typeof j.results_html === 'string' && j.success !== false && j.success !== 0)
-          return { html: j.results_html, total: j.total_count ?? null };
-      } catch (e) {
-        if (txt.includes('search_result_row')) return { html: txt, total: null };
-        if (!txt.trim()) return { html: '', total: null };
-      }
-    }
     gap = Math.min(2000, gap * 2); lanes = 1;
+    throw e;
   }
-  throw blockError(u, status);
 }
 
 async function searchStore(extra, limit = 10000, opts = {}) {
   const { job } = opts;
   check(job);
-  const incomplete = () => { check(job); opts.partial = true; partialSearch = true; };
+  let stopped = false;
+  const incomplete = message => {
+    check(job);
+    if (opts.silentLimit) return;
+    opts.partial = true;
+    partialSearch = true;
+    if (job && message) job.warning ||= message;
+  };
   const P = opts.prog, tick = () => { if (P && (!job || job === searchJob)) { P.done++; if (opts.onPage) opts.onPage(); } };
   const get = async (start, strict) => {
     const u = `https://store.steampowered.com/search/results/?query&start=${start}&count=${searchCount}&cc=${cc.toLowerCase()}&l=spanish&infinite=1${extra}`;
     try {
+      if (stopped) return { items: [], count: 0 };
       const { html, total } = await paced(() => fetchSearch(u, job), job);
       check(job);
       const page = Object.assign(parseRows(html), { total });
+      if ((!page.count && total !== 0) || (page.count && total === 0))
+        throw new Error('Steam devolvió un catálogo incoherente.');
+      const needsPrices = !extra.includes('&tags=');
+      const missing = needsPrices && page.items.some(g => g.pendingCents != null)
+        ? await ConfirmarPrecios.lote(page.items, cc, job?.signal) : 0;
+      check(job);
+      if (needsPrices && (missing || page.rejected)) incomplete('Hay precios sin confirmar para esta región.');
       opts.onRows?.(page.items);
       return page;
     } catch (e) {
       if (strict) throw e;
-      incomplete();
+      stopped = true;
+      incomplete(e.message);
       return { items: [], count: 0, total: null };
     } finally { tick(); }
   };
   if (P && !opts.estimated) P.planned += 1;
   // se pide una página grande; si Steam no la admite, se vuelve a 100
-  const first = await get(0, true).catch(async e => { check(job); if (searchCount > 100) { searchCount = 100; return get(0, true); } throw e; });
+  const first = await get(0, true).catch(async e => {
+    check(job);
+    if (!e.limited && [400, 413].includes(e.http) && searchCount > 100) {
+      searchCount = 100;
+      return get(0, true);
+    }
+    throw e;
+  });
   check(job);
   const out = new Map();
   first.items.forEach(i => out.set(i.id, i));
@@ -466,22 +531,29 @@ async function searchStore(extra, limit = 10000, opts = {}) {
     await pool([...starts.keys()], 3, async i => { pages[i] = await get(starts[i]); }, job);
     check(job);
     pages.forEach((p, i) => {
-      if (p.count < Math.min(step, first.total - starts[i])) incomplete();
+      if (p.total !== first.total || p.count < Math.min(step, first.total - starts[i])) incomplete();
+      const before = out.size;
       p.items.forEach(item => out.set(item.id, item));
+      if (p.count && out.size === before) incomplete();
     });
   }
   return [...out.values()];
 }
 
 function cachedOffers(entries, region, ceiling, packs, now) {
-  return Array.isArray(entries) && entries.find(e => e.region === region && e.packs === packs &&
-    e.ceiling >= ceiling && now - e.t < CACHE_MS);
+  // Las entradas anteriores al 7.6 inferían la moneda a partir del país.
+  const currency = Ofertas.currencyFor(region);
+  return Array.isArray(entries) && entries.find(e => e?.pricesVerified === true && e.region === region && e.packs === packs &&
+    e.ceiling >= ceiling && e.t <= now && now - e.t < CACHE_MS && Array.isArray(e.items) &&
+    e.items.every(item => item && (item.region == null || item.region === region) &&
+      (item.country == null || item.country === region) && Ofertas.currentCents(item, currency) > 0));
 }
 
 function updateCache(entries, next) {
   const kept = [], encoder = new TextEncoder();
   let bytes = 0;
-  for (const e of [next, ...(Array.isArray(entries) ? entries : [])]) {
+  for (const e of [{ ...next, pricesVerified: true }, ...(Array.isArray(entries) ? entries : [])]) {
+    if (!e?.pricesVerified) continue;
     if (next.t - e.t >= CACHE_MS || cachedOffers(kept, e.region, e.ceiling, e.packs, next.t)) continue;
     const size = encoder.encode(JSON.stringify(e)).length;
     if (bytes + size > 4 * 1024 * 1024) continue;
@@ -494,13 +566,14 @@ function updateCache(entries, next) {
 
 async function loadDeals(ceiling, withPacks, job) {
   const region = cc;
-  let { dc } = job?.refresh ? { dc: [] } : await store.get('dc');
+  let { dc } = await store.get('dc');
   check(job);
   let changed = false;
   // Las páginas de packs pueden estar limitadas aunque los juegos estén completos.
   async function category(packs) {
-    const hit = cachedOffers(dc, region, ceiling, packs, Date.now());
+    const hit = !job?.refresh && cachedOffers(dc, region, ceiling, packs, Date.now());
     if (hit) {
+      if (job?.stats) job.stats.cacheHits++;
       // Antes de 7.4 se guardaba cero también cuando faltaba el recuento.
       const items = hit.reviewCounts ? hit.items : hit.items.map(g => g.votes === 0 ? { ...g, votes: null } : g);
       job?.onRows?.(items);
@@ -510,7 +583,8 @@ async function loadDeals(ceiling, withPacks, job) {
     const query = packs ? '&category1=996' : '&specials=1&category1=998';
     const rows = await searchStore(query + '&maxprice=' + ceiling, packs ? 400 : 10000, opts);
     check(job);
-    const items = rows.filter(c => c.price > 0 && c.price <= ceiling && (!c.bundle || Ofertas.discount(c) > 0));
+    const items = rows.filter(c => Ofertas.currentCents(c, Ofertas.currencyFor(region)) > 0 &&
+      c.price <= ceiling && (!c.bundle || Ofertas.discount(c) > 0));
     if (!opts.partial) {
       dc = updateCache(dc, { region, ceiling, packs, items, reviewCounts: true, t: Date.now() });
       changed = true;
@@ -525,11 +599,48 @@ async function loadDeals(ceiling, withPacks, job) {
     catch (err) { check(job); await logErr(err, 'caché de ofertas'); }
   }
   check(job);
-  if (games.status === 'rejected') throw games.reason;
-  if (packs.status === 'rejected') partialSearch = true;
+  if (games.status === 'rejected' && !packs.value?.length) throw games.reason;
+  for (const result of [games, packs]) {
+    if (result.status !== 'rejected') continue;
+    partialSearch = true;
+    if (job) job.warning ||= result.reason?.message;
+  }
   // La caché se escribe al confirmar la búsqueda. Las anotaciones de cuenta,
   // afinidad y biblioteca pertenecen solo a las tarjetas de esta página.
-  return games.value.concat(packs.value || []).map(row => ({ ...row }));
+  return (games.value || []).concat(packs.value || []).map(row => ({ ...row }));
+}
+
+const SIMILAR_BROAD = new Set(['action', 'adventure', 'casual', 'indie', 'multiplayer',
+  'singleplayer', 'simulation', 'strategy', 'rpg', 'free to play']);
+async function similarCandidatesByTags(refTags, max, job) {
+  const dict = await tagIds(job);
+  const specific = refTags.filter(t => !SIMILAR_BROAD.has(t.toLowerCase()));
+  const names = [...new Set(specific.length ? specific : refTags)].slice(0, 3);
+  const ids = [...new Set(names.map(name => dict[name.toLowerCase()]?.id).filter(Boolean))];
+  const rows = [];
+  for (const id of ids) {
+    check(job);
+    try {
+      const found = await searchStore(`&category1=998&maxprice=${Math.ceil(max)}&tags=${id}`, 100,
+        { job, silentLimit: true });
+      check(job);
+      rows.push(...found);
+    } catch (error) { check(job); }
+  }
+  if (!ids.length) {
+    const fallback = await searchStore(`&category1=998&maxprice=${Math.ceil(max)}`, 100,
+      { job, silentLimit: true }).catch(error => { check(job); return []; });
+    check(job);
+    rows.push(...fallback);
+  }
+  const unique = dedupe(rows);
+  const pending = unique.filter(c => c.pendingCents != null);
+  if (pending.length) {
+    try { await ConfirmarPrecios.lote(pending, cc, job?.signal); }
+    catch (error) { check(job); logErr(error); }
+  }
+  check(job);
+  return unique;
 }
 
 /* ---------- puntuación y filtros ---------- */
@@ -539,7 +650,8 @@ function setTags(c, tags) {
   c.like = likeOf(c.tagList);
   if (c.features) Filtros.enrich(c, c.features);
 }
-const appIds = c => c.bundle ? c.apps.slice(0, BUNDLE_APPS) : [c.id];
+const packApps = c => Array.isArray(c.apps) ? c.apps.slice(0, BUNDLE_APPS) : [];
+const appIds = c => c.bundle ? packApps(c) : [c.id];
 async function loadItemTags(c, map, allowLookup, job) {
   const parts = [];
   for (const id of appIds(c)) {
@@ -638,7 +750,11 @@ function setupFeatures(data) {
   }
   $('allowUnknown').onchange = () => change('allowUnknown');
   $('clearFeatures').onclick = () => { setFeatures(); return change(); };
-  $('editFeatures').onclick = () => { $('featuresPanel').open = true; };
+  $('editFeatures').onclick = e => {
+    e?.preventDefault?.();
+    $('featuresPanel').open = true;
+    $('featuresPanel').querySelector?.('summary')?.focus?.();
+  };
   setFeatures(validFeatures(data) ? data : {});
 }
 const dealInputs = ['max', 'minUser', 'minPress', 'yFrom', 'yTo', 'minOff'];
@@ -662,6 +778,22 @@ function passes(c, f) {
 }
 // Quita repetidos: mismo nombre y mismo precio (a igualdad, se queda el juego suelto antes que el pack)
 const normName = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const ROMAN_END = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10' };
+const normSequel = s => s.replace(/(viii|vii|iii|ii|iv|vi|ix|x|v)$/, m => ROMAN_END[m] || m);
+const REFERENCE_EDITION = /^(?:the)?(?:finalcut|remastered|remake|definitive|complete|goty|gameoftheyear|deluxe|ultimate|enhanced|edition|hd|collection|directorscut|preparetodieedition)/;
+function referenceScore(candidate, query) {
+  const target = normName(query), targetSeq = normSequel(target);
+  const name = normName(candidate.name), seq = normSequel(name);
+  if (name === target || seq === targetSeq) return 0;
+  const base = seq.startsWith(targetSeq) ? [seq, targetSeq] :
+    name.startsWith(target) ? [name, target] : null;
+  if (!base) return seq.includes(targetSeq) || name.includes(target) ? 5 : 10;
+  const rest = base[0].slice(base[1].length);
+  if (!rest) return 0;
+  if (REFERENCE_EDITION.test(rest)) return 1;
+  if (/^(?:viii|vii|iii|ii|iv|vi|ix|x|v|\d)/.test(rest)) return 4;
+  return 2;
+}
 function dedupe(list) {
   const seen = new Map();
   for (const c of list) {
@@ -924,11 +1056,14 @@ function render(items, preview = false) {
   $('list').innerHTML = items.map(g => {
     const bits = [];
     if (g.year) bits.push(g.year);
-    const kl = (mode === 'manual' || fullTags || queriedTags.has('Indie')) && kindOf(g);
+    const kl = (mode === 'manual' || mode === 'similar' || fullTags || $('kind').value || queriedTags.has('Indie')) && kindOf(g);
     if (kl) bits.push(KIND_LABEL[kl]);
     if (g.pct != null) bits.push(`${g.pct}% usuarios${g.votes ? ` (${g.votes.toLocaleString('es-ES')})` : ''}`);
     if (g.press != null) bits.push(`Metacritic ${g.press}`);
     const offer = offerFor(g);
+    const metric = mode === 'similar'
+      ? { label: 'Parecido', value: g.similar ? g.similar.percent + '%' : '—' }
+      : { label: 'Afinidad', value: g.pending ? '…' : offer.affinity === null ? '—' : offer.affinity + '%' };
     const w = preview || common || g.bundle ? '' : watching.has(g.id)
       ? '<button class="wbtn" disabled>✓ Vigilando</button>'
       : `<button class="wbtn" data-focus="watch-${esc(g.id)}" aria-label="Vigilar ${esc(g.name)}" title="Avisarme cuando baje de precio" data-id="${esc(g.id)}" data-name="${esc(g.name)}" data-img="${esc(safeImg(g.img))}">★ Vigilar</button>`;
@@ -941,6 +1076,7 @@ function render(items, preview = false) {
       <div><a class="name" data-focus="name-${esc(g.id)}" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><b>${esc(g.name)}</b></a>${g.isNew ? ' <span class="newb">Nuevo</span>' : ''}${g.wished ? ' <span class="wishb">♥ En tu wishlist</span>' : ''}
         ${g.badge ? `<div class="meta">${esc(g.badge)}</div>` : ''}
         <div class="tags">${esc(g.top)}</div>
+        ${g.similar ? `<div class="why">Parecido a ${esc(g.similar.name)}: ${g.similar.percent} %${g.similar.shared.length ? ` · ${esc(g.similar.shared.join(', '))}` : ''}</div>` : ''}
         ${g.why && g.why.length ? `<div class="why">Encaja por: ${esc(g.why.join(', '))}</div>` : ''}
         ${g.like ? `<div class="why">Se parece a ${esc(g.like.name)} (${g.like.hours} h)</div>` : ''}
         ${g.adjustment ? `<div class="why">${esc(g.adjustment)}</div>` : ''}
@@ -949,7 +1085,7 @@ function render(items, preview = false) {
         ${common ? '' : `<div class="scores"><span>Calidad del precio <b>${scoreText(offer.quality)}</b>${qualitySource(offer)}</span>
           <span>Recomendación <b>${g.pending ? '…' : scoreText(offer.recommendation)}</b></span></div>`}
         ${preview || common ? '' : `<div class="meta">${esc(historyText(g, offer))}</div>`}${pref}</div>
-      <div class="right"><span class="hint">Afinidad</span><div class="aff">${g.pending ? '…' : offer.affinity === null ? '—' : offer.affinity + '%'}</div>
+      <div class="right"><span class="hint">${metric.label}</span><div class="aff">${metric.value}</div>
         ${common ? '' : `<div class="pr">${offer.off !== null ? `<span class="off">${discountText(offer.off)}</span>` : ''}${priceHtml(offer)}</div>`}
         ${offer.isLow ? `<div class="low">★ ${offer.differenceCents === 0 ? 'Iguala el mínimo histórico' : 'Mejora el mínimo histórico'}</div>` : ''}${w}${sw}${hide}</div>
     </article>`;
@@ -988,15 +1124,9 @@ function matchKind(g, v) {
   if (!k) return false;
   return v === 'noindie' ? k !== 'indie' : k === v;
 }
-async function ensureKindTags(job) {   // para clasificar bien hacen falta las etiquetas Indie y AAA
-  const v = $('kind').value;
-  if (!v) return;
-  await ensureTag('Indie', job);
-  check(job);
-  if (v !== 'indie') await ensureTag('AAA', job);
-}
 const SORTS = {
-  aff: g => -g.s, rel: g => g.idx ?? 0, price: g => Ofertas.currentCents(g, REGIONS[cc][1]) ?? Infinity,
+  aff: g => -g.s, similar: g => -(g.similarity ?? -1), rel: g => g.idx ?? 0,
+  price: g => Ofertas.currentCents(g, REGIONS[cc][1]) ?? Infinity,
   quality: g => -(offerFor(g).quality ?? -1), recommendation: g => -(offerFor(g).recommendation ?? -1),
   off: g => -(Ofertas.discount(g) ?? -1), user: g => -(g.pct ?? -1), year: g => -(g.year ?? 0)
 };
@@ -1074,7 +1204,31 @@ function resetBudgetPages() {
   $('budgetPages').hidden = true;
   $('budgetPrev').onclick = $('budgetNext').onclick = null;
 }
-function showCombination({ juegos, totalCentimos, saldoCentimos, valorTotal }, goal) {
+const budgetMetrics = {
+  afinidad: 'afinidad', ahorro: 'ahorro', cantidad: 'juegos', variedad: 'etiquetas',
+  calidad: 'puntos de calidad', duracion: 'duración'
+};
+function budgetDelta(objetivo, diff) {
+  if (objetivo === 'afinidad') {
+    const points = diff * 100;
+    return points.toLocaleString('es-ES', { maximumFractionDigits: Math.abs(points) < 0.01 ? 6 : 2 });
+  }
+  if (objetivo === 'ahorro') return eur(diff / 100);
+  if (objetivo === 'duracion') return durationText(Math.round(diff));
+  return String(Math.round(diff));
+}
+function budgetGain(objetivo, diff) {
+  if (objetivo === 'cantidad') {
+    const n = Math.round(diff);
+    return `${n} juego${n === 1 ? '' : 's'}`;
+  }
+  if (objetivo === 'variedad') {
+    const n = Math.round(diff);
+    return `${n} etiqueta${n === 1 ? '' : 's'}`;
+  }
+  return `${budgetDelta(objetivo, diff)} de ${budgetMetrics[objetivo] || 'valor'}`;
+}
+function showCombination({ juegos, totalCentimos, saldoCentimos, valorTotal }, goal, individual, objetivo) {
   const output = $('budgetResult');
   const totals = `Total ${eur(totalCentimos / 100)} · Saldo ${eur(saldoCentimos / 100)}`;
   if (!juegos.length) {
@@ -1084,6 +1238,32 @@ function showCombination({ juegos, totalCentimos, saldoCentimos, valorTotal }, g
   }
   const count = juegos.length === 1 ? '1 juego' : `${juegos.length} juegos`;
   const summary = goal.total ? `${count} · ${goal.total(valorTotal)}` : count;
+  const goalKey = objetivo || $('budgetGoal').value || 'afinidad';
+  let comparison = '';
+  if (individual) {
+    const metric = budgetMetrics[goalKey] || 'valor';
+    const individualValue = goal.total ? goal.total(individual.valorTotal) :
+      goalKey === 'cantidad' ? '1 juego' :
+      goalKey === 'variedad' ? (goal.detail?.(individual.juego) || '1 etiqueta') : '';
+    const parts = [`Mejor opción individual: <strong>${esc(individual.juego.name)}</strong> · ${eur(individual.totalCentimos / 100)}`];
+    if (individualValue) parts.push(esc(individualValue));
+    parts.push(`Saldo ${eur(individual.saldoCentimos / 100)}`);
+    const diff = valorTotal - individual.valorTotal;
+    const spendDiff = totalCentimos - individual.totalCentimos;
+    let verdict;
+    if (diff > 1e-12) {
+      const spend = spendDiff > 0 ? ` por ${eur(spendDiff / 100)} más` :
+        spendDiff < 0 ? ` y gasta ${eur(-spendDiff / 100)} menos` : ' al mismo gasto';
+      verdict = `La combinación consigue +${budgetGain(goalKey, diff)}${spend}.`;
+    } else if (Math.abs(diff) <= 1e-12) {
+      if (spendDiff < 0) verdict = `Misma ${metric}, pero la combinación gasta ${eur(-spendDiff / 100)} menos.`;
+      else if (spendDiff > 0) verdict = `Misma ${metric}, pero la combinación gasta ${eur(spendDiff / 100)} más.`;
+      else verdict = `Misma ${metric} y el mismo gasto.`;
+    } else {
+      verdict = `La mejor opción individual consigue +${budgetGain(goalKey, -diff)}.`;
+    }
+    comparison = `<div class="compare">${parts.join(' · ')}. ${verdict}</div>`;
+  }
   // Mantener acotado el DOM incluso cuando el presupuesto permite miles de juegos.
   const size = 50;
   let start = 0;
@@ -1096,7 +1276,7 @@ function showCombination({ juegos, totalCentimos, saldoCentimos, valorTotal }, g
       const detail = [goal.detail?.(g), featureWarning(g, filters, now)].filter(Boolean).map(s => ' · ' + esc(s)).join('');
       return `<li><a href="https://store.steampowered.com/app/${esc(g.id)}" target="_blank" rel="noopener noreferrer">${esc(g.name)}</a> · ${eur(g.price)}${detail}</li>`;
     });
-    output.innerHTML = `<strong>${totals}</strong><div>${summary}${range}</div><ul>${rows.join('')}</ul>`;
+    output.innerHTML = `<strong>${totals}</strong><div>${summary}${range}</div><ul>${rows.join('')}</ul>${comparison}`;
     prev.disabled = start === 0;
     next.disabled = end === juegos.length;
   }
@@ -1114,7 +1294,10 @@ function renderBudget(items) {
   if (panel.hidden || !panel.open) { output.textContent = ''; return; }
   const objetivo = $('budgetGoal').value || 'afinidad';
   const goal = budgetGoals[objetivo];
-  $('budgetHint').textContent = goal.hint;
+  const singles = objetivo === 'duracion' ? items.filter(g => !g.bundle) : [];
+  $('budgetHint').textContent = objetivo === 'duracion'
+    ? `${goal.hint} Duración conocida en ${singles.filter(g => Filtros.duration(g.durationMinutes) != null).length} de ${singles.length} juegos filtrados.`
+    : goal.hint;
   const { limit, error } = readBudget();
   if (error) {
     output.textContent = error;
@@ -1126,7 +1309,10 @@ function renderBudget(items) {
   }
   try {
     const rows = objetivo === 'calidad' ? items.map(g => ({ ...g, quality: offerFor(g).quality })) : items;
-    showCombination(optimizarPresupuesto(rows, limit, { objetivo, moneda: REGIONS[cc][1] }), goal);
+    const options = { objetivo, moneda: REGIONS[cc][1] };
+    const combination = optimizarPresupuesto(rows, limit, options);
+    const individual = mejorOpcionIndividual(rows, limit, options);
+    showCombination(combination, goal, individual, objetivo);
   } catch (error) {
     output.textContent = error instanceof RangeError ? error.message : 'No se pudo calcular la combinación.';
   }
@@ -1173,6 +1359,8 @@ function view(fetchHistory = true) {
     : 'Sin mínimos confirmados con estos filtros. Revisa la cobertura del historial o desmarca «Solo mínimos históricos».';
   render(pageItems);
   $('pager').innerHTML = $('pager2').innerHTML = pagerHtml(pages);
+  $('pager').hidden = $('pager2').hidden = pages <= 1;
+  $('emptyGo').hidden = mode !== 'deals' || !!done.length;
 }
 function findTag(text) {
   const t = text.trim().toLowerCase();
@@ -1183,7 +1371,8 @@ function findTag(text) {
 // Si la etiqueta no estaba entre las cruzadas, se buscan ahora las ofertas que la tienen
 async function ensureTag(name, job) {
   check(job);
-  if (fullTags || mode !== 'deals' || queriedTags.has(name) || !runM) return;
+  if (mode !== 'deals' || !runM) return;
+  const previous = document.activeElement;
   if (!job) setBusy(true);
   try {
     const ids = await tagIds(job), info = ids[name.toLowerCase()];
@@ -1193,12 +1382,13 @@ async function ensureTag(name, job) {
     const tm = { ...(job?.staged.tm || (await store.get('tm')).tm || {}) };
     check(job);
     let e = tm[key];
-    if (!e || e.skip || Date.now() - e.t >= CACHE_MS) {
+    const opts = { job };
+    if (job?.refresh || !e || e.skip || Date.now() - e.t >= CACHE_MS) {
       status(`Buscando ofertas con la etiqueta «${name}»…`);
-      const items = await searchStore(`&specials=1&category1=998&maxprice=${runM}&tags=${info.id}`, 10000, { job });
+      const items = await searchStore(`&specials=1&category1=998&maxprice=${runM}&tags=${info.id}`, 10000, opts);
       check(job);
       e = tm[key] = { t: Date.now(), ids: items.map(i => i.id) };
-      if (!partialSearch) {
+      if (!opts.partial && !partialSearch) {
         if (job) job.staged.tm = tm;
         else await store.set({ tm });
       }
@@ -1206,17 +1396,28 @@ async function ensureTag(name, job) {
     const set = new Set(e.ids);
     done.forEach(c => {
       if (c.bundle) {
+        const parts = Array.isArray(c.parts) ? c.parts : [];
+        let changed = false;
         appIds(c).forEach((id, i) => {
-          if (set.has(id) && !c.parts[i].includes(name)) c.parts[i] = [...c.parts[i], name];
+          if (set.has(id) && parts[i] && !parts[i].includes(name)) {
+            parts[i] = [...parts[i], name];
+            changed = true;
+          }
         });
-        if (c.apps.some(id => set.has(id))) setTags(c, [...c.tagList, name]);
+        if (changed) { c.parts = parts; setTags(c, parts.flat()); }
       } else if (set.has(c.id) && !c.tagList.includes(name)) setTags(c, [...c.tagList, name]);
     });
-    queriedTags.add(name);
+    if (!opts.partial) queriedTags.add(name);
     applyVotes();
-    status(`Etiqueta «${name}» lista.`);
-  } catch (err) { check(job); logErr(err); status(err.message); }
-  finally { if (!job) setBusy(false); }
+    status(opts.partial ? `Etiqueta «${name}» incompleta.` : `Etiqueta «${name}» lista.`);
+  } catch (err) { check(job); logErr(err); status(redact(err.message)); }
+  finally {
+    if (!job) {
+      setBusy(false);
+      if (previous && document.activeElement !== previous &&
+          (!document.activeElement || document.activeElement === document.body)) previous.focus?.();
+    }
+  }
 }
 async function addTag(text) {
   const hit = findTag(text);
@@ -1238,6 +1439,7 @@ function setupAC(input, box, onPick) {
     box.hidden = true; idx = -1;
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
+    [...box.children].forEach(el => el.setAttribute?.('aria-selected', 'false'));
   };
   const paint = () => {
     const t = input.value.trim().toLowerCase();
@@ -1269,18 +1471,21 @@ function setupAC(input, box, onPick) {
       return;
     }
     await onPick(hit);
-    if (document.activeElement === document.body) { input.focus(); hide(); }
+    if (document.activeElement === document.body) input.focus();
+    hide();
   };
   input.addEventListener('focus', paint);
   input.addEventListener('input', () => { idx = -1; paint(); });
   input.addEventListener('blur', hide);
   input.addEventListener('keydown', e => {
     if (e.isComposing) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' ||
+        ((e.key === 'Home' || e.key === 'End') && !box.hidden)) {
       e.preventDefault();
       if (box.hidden) paint();
       if (!items.length) return;
-      idx = e.key === 'ArrowDown' ? (idx + 1) % items.length : (idx <= 0 ? items.length : idx) - 1;
+      idx = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 :
+        e.key === 'ArrowDown' ? (idx + 1) % items.length : (idx <= 0 ? items.length : idx) - 1;
       highlight();
     } else if (e.key === 'Enter') { e.preventDefault(); pick(idx >= 0 ? items[idx] : input.value); }
     else if (e.key === 'Escape' && !box.hidden) { e.preventDefault(); hide(); }
@@ -1293,13 +1498,15 @@ function setupAC(input, box, onPick) {
 }
 
 function searchAnchor() {
-  return mode === 'common' ? '#together' : mode === 'manual' ? '#lookup' : '#search';
+  return mode === 'common' ? '#together' : mode === 'manual' ? '#lookup' : mode === 'similar' ? '#similar' : '#search';
 }
 function reset() {
-  done = []; sel = []; page = 1; runM = 0; searchBudget = 0;
+  done = []; sel = []; page = 1; runM = 0; searchBudget = 0; similarQuery = '';
   $('q').value = $('qx').value = '';
   $('list').innerHTML = $('chips').innerHTML = $('pager').innerHTML = $('pager2').innerHTML = '';
+  $('pager').hidden = $('pager2').hidden = true;
   $('filters').hidden = $('budgetPanel').hidden = $('previewNote').hidden = $('clearFilters').hidden = true;
+  $('emptyGo').hidden = mode !== 'deals';
   $('budgetResult').textContent = $('count').textContent = '';
   resetBudgetPages();
   $('empty').hidden = false;
@@ -1469,15 +1676,22 @@ async function buildContext(job) {
   let famMsg = unavailable ? ' No se pudo leer la biblioteca. Revisa la sesión, la clave o la privacidad. Pueden aparecer juegos que ya tienes.' : '';
   if (!cred) famMsg = ' No he podido detectar tu cuenta. Puedes explorar con valoraciones locales. Inicia sesión en Steam y vuelve a buscar para excluir juegos que ya tienes.';
   if (sid && !session) famMsg += ' Sesión sin verificar para esta cuenta. Se han omitido los datos de la tienda. Revisa el SteamID y vuelve a buscar.';
-  if (shared.length) { shared.forEach(id => ownedIds.add(id)); famMsg += ` Biblioteca familiar detectada (${shared.length} juegos).`; }
+  const sharedIds = [...new Set((Array.isArray(shared) ? shared : []).map(String))]
+    .filter(id => /^[1-9]\d{0,9}$/.test(id));
+  if (sharedIds.length) { sharedIds.forEach(id => ownedIds.add(id)); famMsg += ` Biblioteca familiar detectada (${sharedIds.length} juegos).`; }
+  else if (shared?.failed) famMsg += ' No se pudo consultar la biblioteca familiar automática.';
   let others = owners ? [...owners.values()] : [];
+  let familyFails = 0, familyEmpty = 0;
   if (cred && fam.length && !(compare && unavailable)) {
     status('Leyendo bibliotecas de tu familia…');
     const f = await familyOwned(fam, cred, job);
     check(job);
     others = f.libraries;
     for (const library of others) library.forEach(id => ownedIds.add(id));
-    if (f.fails.length) famMsg += ` No se pudo leer ${f.fails.length} de ${fam.length} perfiles familiares (¿privados?).`;
+    familyFails = f.fails.length;
+    familyEmpty = f.empty?.length || 0;
+    if (familyFails) famMsg += ` No se pudo leer ${familyFails} de ${fam.length} perfiles familiares (¿privados?).`;
+    if (familyEmpty) famMsg += ` ${familyEmpty} de ${fam.length} bibliotecas familiares están vacías.`;
   }
   // La unión usada para ocultar juegos incluye préstamos y datos de sesión.
   // Solo GetOwnedGames de la cuenta seleccionada acredita propiedad para comparar.
@@ -1487,10 +1701,15 @@ async function buildContext(job) {
       job.comparison = 'No se pudo confirmar tu biblioteca. Revisa la sesión o la privacidad.';
       famMsg = '';
     }
+    else if (!lib.length) job.comparison = 'Tu biblioteca está vacía. Añade juegos o revisa la privacidad.';
     else if (!others.length) job.comparison = 'Sin otras bibliotecas accesibles. Añade SteamID64 distintos del tuyo y revisa la privacidad.';
-    else job.comparison = owners
-      ? `Otros propietarios identificados en las copias compartidas de la familia · ${others.length}.`
-      : `Bibliotecas accesibles · ${others.length} de ${fam.length} solicitadas.`;
+    else {
+      job.comparison = owners
+        ? `Otros propietarios identificados en las copias compartidas de la familia · ${others.length}.`
+        : `Bibliotecas accesibles · ${others.length} de ${fam.length} solicitadas.`;
+      if (!owners && (familyFails || familyEmpty))
+        job.comparison += ' Comparación parcial: hay bibliotecas familiares no disponibles o vacías.';
+    }
   }
   const wishIds = new Set(ud.wish.filter(id => /^\d+$/.test(id)));
   const sample = Gustos.sample(lib, wishIds);
@@ -1556,6 +1775,7 @@ async function bulkTags(ids, onProgress, job, details) {
       return {};
     });
     check(job);
+    if (job?.stats) job.stats.bulkBatches = (job.stats.bulkBatches || 0) + Math.ceil(ids.length / 100);
     const onItem = details && ((id, item) => {
       check(job);
       details.set(id, Filtros.details(item));
@@ -1565,12 +1785,12 @@ async function bulkTags(ids, onProgress, job, details) {
 }
 
 // Si faltan resultados, cruzar las etiquetas del perfil, las valoraciones y las exclusiones.
-async function tagMembership(max, map, queries, job) {
+async function tagMembership(max, map, queries, job, exclusions = excl) {
   const ids = await tagIds(job), m = Math.ceil(max), now = Date.now();
   const tm = { ...(job?.staged.tm || (await store.get('tm')).tm || {}) };
   check(job);
   Object.keys(tm).forEach(k => { if (now - tm[k].t > CACHE_MS) delete tm[k]; });
-  const names = [...new Set([...queries, ...excl])].filter(n => ids[n.toLowerCase()]?.id);
+  const names = [...new Set([...queries, ...exclusions])].filter(n => ids[n.toLowerCase()]?.id);
   let k = 0, failed = 0;
   const used = [];
   TP = { done: 0, planned: names.length * 2 };   // estimación inicial: ~2 páginas por etiqueta
@@ -1579,19 +1799,26 @@ async function tagMembership(max, map, queries, job) {
     const key = `69:${cc}:${m}:${name}`;
     try {
       let e = tm[key];
-      if (!e || e.skip) {
-        const items = await searchStore(`&specials=1&category1=998&maxprice=${m}&tags=${ids[name.toLowerCase()].id}`, 10000,
-          { job, prog: TP, onPage: tick, estimated: true });
+      const opts = { job, prog: TP, onPage: tick, estimated: true };
+      if (job?.refresh || !e || e.skip) {
+        const items = await searchStore(`&specials=1&category1=998&maxprice=${m}&tags=${ids[name.toLowerCase()].id}`, 10000, opts);
         check(job);
-        e = tm[key] = { t: now, ids: items.map(i => i.id) };
+        e = { t: now, ids: items.map(i => i.id) };
+        if (!opts.partial) tm[key] = e;
       } else { TP.done += 2; tick(); }
-      used.push(name);
+      if (opts.partial) failed++;
+      else used.push(name);
       e.ids.forEach(id => (map[id] = map[id] || []).push(name));
-    } catch (err) { check(job); failed++; }
+    } catch (err) {
+      check(job);
+      failed++;
+      if (job) job.warning ||= err.message;
+    }
     ++k;
     status(`Cruzando tus etiquetas con las ofertas… ${k}/${names.length}`);
   }, job);
   check(job);
+  if (failed) partialSearch = true;
   if (!partialSearch) {
     if (job) job.staged.tm = tm;
     else await store.set({ tm });
@@ -1618,6 +1845,11 @@ async function countOf(m) {
 
 function failSearch(job, error) {
   if (job !== searchJob) return;
+  if (job.previous?.done.length && !job.committing) {
+    cancelSearch();
+    status(redact(error.message || 'No se pudo completar la búsqueda.') + ' Se muestran los resultados anteriores.');
+    return;
+  }
   reset();
   ctx = null;
   logErr(error);
@@ -1632,7 +1864,10 @@ function fieldError(id, message) {
 async function run(refresh = false, savedSearch = null) {
   if ($('go').disabled) return;
   const { limit: max, error } = readBudget(savedSearch?.max);
-  if (error) return fieldError('max', error);
+  if (error) {
+    if (mode === 'similar' && done.length && !searchJob) { reset(); mode = 'deals'; }
+    return fieldError('max', error);
+  }
   $('max').removeAttribute?.('aria-invalid');
   const previousFilters = savedSearch && { ...readDealInputs(), excl, kind: $('kind').value, features: readFeatures(),
     packs: $('packs').checked, onlyLows: $('onlyLows').checked, advanced: $('advanced').open, panel: $('featuresPanel').open };
@@ -1650,7 +1885,6 @@ async function run(refresh = false, savedSearch = null) {
   job.minPress = f.minPress;
   try {
     job.refresh = refresh === true;
-    if (job.refresh) job.staged = { tm: {}, dc: [] };
     const t0 = Date.now(), ms = {};
     const m = Math.ceil(max), withPacks = $('packs').checked;
     DP = { done: 0, planned: 0 };
@@ -1683,7 +1917,8 @@ async function run(refresh = false, savedSearch = null) {
     const mine = all.filter(markOwned);
     const cands = dedupe(mine.filter(c => ($('packs').checked || !c.bundle) && passes(c, f) && !hidden.has(c.id)));
     if (!cands.length && partialSearch) {
-      $('emptyText').textContent = 'Búsqueda incompleta. Repite la búsqueda o reduce el presupuesto.';
+      if (job.previous?.done.length) return failSearch(job, new Error('Búsqueda incompleta. ' + (job.warning || '')));
+      $('emptyText').textContent = 'Búsqueda incompleta. ' + (job.warning || 'Repite la búsqueda o reduce el presupuesto.');
       return status($('emptyText').textContent);
     }
     const profileData = { ...alertProfile(), profileAt: t0, ownedArr: [...ctx.ownedIds], lastMax: max, lastCC: cc };
@@ -1730,9 +1965,9 @@ async function run(refresh = false, savedSearch = null) {
     singles.forEach(c => { c.hasBulkTags = !!map[c.id]?.length; });
     fullTags = complete;
     queriedTags = new Set();
-    let coverage = fullTags ? ' Etiquetas completas de cada juego.' :
+    let coverage = fullTags ? ' Etiquetas principales de cada juego (hasta 20).' :
       ` Etiquetas por lote para ${covered} de ${requested.length} juegos.`;
-    if (!fullTags && (needsFallback || excl.length)) {
+    if (needsFallback || excl.length) {
       status('Cruzando tus etiquetas con las ofertas…');
       const fallback = {};
       try {
@@ -1804,7 +2039,6 @@ async function run(refresh = false, savedSearch = null) {
       done = done.filter(c => c.bundle || (c.press != null && c.press >= f.minPress));
       pressMsg = ' Nota de prensa: solo los juegos con Metacritic y comprobados (60 por búsqueda; repite para ampliar).';
     }
-    if ($('kind').value) { await ensureKindTags(job); check(job); }
     for (const t of job.selected) {
       await ensureTag(t, job);
       check(job);
@@ -1813,16 +2047,23 @@ async function run(refresh = false, savedSearch = null) {
     applyVotes();
     sortDone();
     const fl = readFeatures();
-    ['minUser', 'minPress', 'yFrom', 'yTo', 'minOff', 'kind'].forEach(k => { if ($(k).value) fl[k] = $(k).value; });
+    ['minUser', 'minPress', 'yFrom', 'yTo', 'minOff'].forEach(k => {
+      const value = $(k).value.replace(/\D/g, '').slice(0, 7);
+      if (value) fl[k] = value;
+    });
+    if ($('kind').value) fl.kind = $('kind').value;
     const shown = filters.length ? candidates().length : done.length;
-    await commitSearch(job, { ...profileData, tags: cache, lastIds, lastReport: { at: Date.now(), auth: ctx.auth, cc, max, packs: withPacks, found, shown, fullTags, coverage, partial: partialSearch, filtros: fl,
+    const stats = { ...(job.stats || {}) };
+    const heap = globalThis.performance?.memory?.usedJSHeapSize;
+    if (Number.isFinite(heap)) stats.heapMB = Math.round(heap / 1048576 * 10) / 10;
+    await commitSearch(job, { ...profileData, tags: cache, ...(partialSearch ? {} : { lastIds }), lastReport: { at: Date.now(), auth: ctx.auth, cc, max, packs: withPacks, found, shown, fullTags, coverage, partial: partialSearch, filtros: fl, stats,
       ms: { ctx: ms.ctx, deals: ms.deals, tags: ms.tags, total: Date.now() - t0 } } });
     ctx.searchAt = t0;
     setBar(100);
     if (!done.length) $('emptyText').textContent = 'Ningún resultado cumple la nota de prensa. Reduce el mínimo o repite para comprobar más juegos.';
     view();
     status(`Listo: ${done.length} ofertas y packs analizados (${found} encontrados, ${found - mine.length} ya los tienes).` + ctx.famMsg + pressMsg +
-      coverage + profileHint() + (partialSearch ? ' La búsqueda puede estar incompleta por límites de consulta o páginas sin verificar. Prueba con un presupuesto menor.' : '') +
+      coverage + profileHint() + (partialSearch ? ' Búsqueda incompleta. ' + (job.warning || 'Hay límites de consulta o páginas sin verificar.') : '') +
       ` Tiempos: tus gustos ${secs(ms.ctx)}, ofertas ${secs(ms.deals)}, etiquetas hasta ${secs(ms.tags)}, total ${secs(Date.now() - t0)}.`);
   } catch (e) { failSearch(job, e); }
   finally { endSearch(job); }
@@ -1832,7 +2073,10 @@ async function run(refresh = false, savedSearch = null) {
 async function manual() {
   if ($('go').disabled) return;
   const q = $('s').value.trim();
-  if (!q) return fieldError('s', 'Escribe el nombre de un juego o saga.');
+  if (!q) {
+    if (mode === 'similar' && done.length && !searchJob) { reset(); mode = 'manual'; }
+    return fieldError('s', 'Escribe el nombre de un juego o saga.');
+  }
   $('s').removeAttribute?.('aria-invalid');
   const job = startSearch('manual');
   try {
@@ -1842,13 +2086,20 @@ async function manual() {
     ctx = context;
     status(`Buscando «${q}»…`);
     const t = encodeURIComponent(q);
-    const [games, packs] = await Promise.all([
+    const [games, packs] = await Promise.allSettled([
       searchStore(`&term=${t}&category1=998`, 100, { job, onRows: rows => preview(job, dedupe(rows)) }),
-      searchStore(`&term=${t}&category1=996`, 100, { job }).catch(() => [])
+      searchStore(`&term=${t}&category1=996`, 100, { job })
     ]);
     check(job);
-    const items = dedupe([...games.slice(0, 40), ...packs.slice(0, 10)]);
+    for (const result of [games, packs]) {
+      if (result.status !== 'rejected') continue;
+      partialSearch = true;
+      job.warning ||= result.reason?.message;
+    }
+    const warning = partialSearch ? 'Búsqueda incompleta. ' + (job.warning || 'Solo se pudo revisar parte del catálogo.') : '';
+    const items = dedupe([...(games.value || []).slice(0, 40), ...(packs.value || []).slice(0, 10)]);
     if (!items.length) {
+      if (warning) return failSearch(job, new Error(warning));
       $('emptyText').textContent = 'Prueba con un nombre más corto o revisa la ortografía.';
       return status(`Sin resultados para «${q}».`);
     }
@@ -1874,8 +2125,126 @@ async function manual() {
     done = items.map(c => (c.press = meta[c.id] ?? null, c));   // orden de relevancia de Steam
     applyVotes();
     view();
-    status(`${items.length} resultados para «${q}», en el orden de relevancia de Steam.` + ctx.famMsg + profileHint());
+    status(`${items.length} resultados para «${q}», en el orden de relevancia de Steam.` + ctx.famMsg + profileHint() +
+      (warning ? ' ' + warning : ''));
   } catch (e) { failSearch(job, e); }
+  finally { endSearch(job); }
+}
+
+/* ---------- juegos parecidos a una referencia ---------- */
+function similarStatus(text) {
+  if ($('similarStatus')) $('similarStatus').textContent = text;
+}
+function clearSimilarResults(message) {
+  reset();
+  const text = message || 'Escribe un juego de referencia y pulsa «Buscar parecidos».';
+  $('emptyText').textContent = text;
+  similarStatus(text);
+}
+async function similarSearch(refresh = false) {
+  if (searchJob) return;
+  const q = $('sim').value.trim();
+  if (!q) {
+    if (mode === 'similar' && done.length && !searchJob) clearSimilarResults();
+    similarStatus('Escribe el nombre del juego de referencia.');
+    return fieldError('sim', 'Escribe el nombre del juego de referencia.');
+  }
+  const { limit: max, error } = readBudget();
+  if (error) {
+    similarStatus(error);
+    return fieldError('max', error);
+  }
+  $('sim').removeAttribute?.('aria-invalid');
+  $('max').removeAttribute?.('aria-invalid');
+  const job = startSearch('similar');
+  const m = Math.ceil(max);
+  try {
+    job.refresh = refresh === true;
+    searchBudget = max; runM = m;
+    $('kind').value = '';
+    setFeatures();
+    const startText = `Buscando «${q}» y juegos hasta ${eur(max)}…`;
+    similarStatus(startText);
+    status(startText);
+    const refUrl = `https://store.steampowered.com/search/results/?query&start=0&count=100&cc=${cc.toLowerCase()}` +
+      `&l=spanish&infinite=1&term=${encodeURIComponent(q)}&category1=998`;
+    const [refRows, context] = await Promise.all([
+      paced(() => fetchSearch(refUrl, job), job).then(({ html: refHtml }) => parseRows(refHtml).items),
+      buildContext(job)
+    ]);
+    check(job);
+    if (context.accountId && context.accountId === ctx?.accountId) context.searchAt = ctx.searchAt;
+    ctx = context;
+    const list = (refRows || []).filter(c => !c.bundle && c.id);
+    if (!list.length) throw new Error(`No he encontrado «${q}» en Steam. Prueba con otro nombre.`);
+    const rankedRefs = list.map((c, idx) => ({ c, idx, score: referenceScore(c, q) }))
+      .sort((a, b) => a.score - b.score || a.idx - b.idx);
+    if (rankedRefs[0].score >= 10)
+      throw new Error(`No he encontrado un juego que coincida con «${q}» en Steam. Prueba con otro nombre.`);
+    const ref = rankedRefs[0].c;
+    status(`Buscando juegos parecidos a «${ref.name}»…`);
+    const refMap = await bulkTags([ref.id], null, job, job.details) || {};
+    let refTags = refMap[ref.id] || [];
+    if (!refTags.length) {
+      const info = await tagsOf(ref.id, false, job).catch(() => null);
+      if (info?.tags) refTags = Object.keys(info.tags);
+    }
+    if (!refTags.length) throw new Error(`Steam no ha devuelto suficientes etiquetas para «${ref.name}».`);
+    setBarMax(35);
+    const raw = await similarCandidatesByTags(refTags, max, job);
+    const currency = Ofertas.currencyFor(cc);
+    const all = raw.filter(c => Ofertas.currentCents(c, currency) > 0 && c.price != null && c.price <= max);
+    const mine = all.filter(markOwned);
+    const candidates = dedupe(mine.filter(c => !c.bundle && c.id !== ref.id && !hidden.has(c.id)));
+    if (!candidates.length) {
+      await commitSearch(job, { tags: cache });
+      $('emptyText').textContent = 'No hay juegos dentro de tu precio máximo con etiquetas suficientes. Sube el precio máximo.';
+      similarStatus($('emptyText').textContent);
+      return status($('emptyText').textContent);
+    }
+    candidates.forEach((c, i) => c.idx = i);
+    const map = await bulkTags(candidates.map(c => c.id), p => {
+      check(job);
+      setBarMax(35 + 57 * p);
+      status(`Comparando etiquetas con «${ref.name}»… ${Math.round(p * 100)} %`);
+    }, job, job.details) || {};
+    check(job);
+    const found = [];
+    for (const c of candidates) {
+      setTags(c, map[c.id] || []);
+      Filtros.enrich(c, job.details.get(c.id));
+      const sim = Gustos.similarity(refTags, c.tagList);
+      if (sim.score < 0.12 || sim.shared.length < 2) continue;
+      c.similarity = sim.score;
+      c.similar = { name: ref.name, percent: Math.round(sim.score * 100), shared: sim.shared.slice(0, 4) };
+      c.press = meta[c.id] ?? null;
+      found.push(c);
+    }
+    mode = 'similar';
+    if (!found.length) {
+      await commitSearch(job, { tags: cache });
+      $('emptyText').textContent = `No encontré parecidos claros a «${ref.name}» dentro de ${eur(max)}. Prueba a subir el presupuesto.`;
+      similarStatus($('emptyText').textContent);
+      return status($('emptyText').textContent);
+    }
+    done = found;
+    similarQuery = q;
+    applyVotes();
+    for (const option of $('sort').options || []) {
+      if (option.value === 'similar') option.disabled = false;
+    }
+    $('sort').value = 'similar';
+    page = 1;
+    await commitSearch(job, { tags: cache });
+    view();
+    const doneText = `${done.length} parecidos con «${ref.name}» por hasta ${eur(max)}. Ordenados por etiquetas compartidas.`;
+    similarStatus(doneText);
+    status(doneText + ctx.famMsg + (partialSearch ? ' Búsqueda incompleta. ' + (job.warning || '') : ''));
+  } catch (e) {
+    similarStatus(redact(e.message || 'No se pudo completar la búsqueda de parecidos.'));
+    job.previous = null;
+    failSearch(job, e);
+  }
   finally { endSearch(job); }
 }
 
@@ -1911,15 +2280,27 @@ async function findCommon() {
 }
 
 /* ---------- lista de vigilancia ---------- */
+function normalizeWish(list) {
+  return (Array.isArray(list) ? list : []).filter(w => w && typeof w === 'object' &&
+    typeof w.id === 'string' && /^[1-9]\d*$/.test(w.id) &&
+    Number.isFinite(w.target) && w.target > 0 && w.target <= 1e9 &&
+    Math.round(w.target * 100) / 100 === w.target &&
+    Object.hasOwn(REGIONS, w.cc || cc)).map(w => ({
+      ...w, name: typeof w.name === 'string' ? w.name : 'Juego ' + w.id, cc: w.cc || cc
+    }));
+}
 function renderWish() {
+  wish = normalizeWish(wish);
   const active = document.activeElement;
   const focusKey = $('wish').contains?.(active) && active?.dataset?.focus;
   $('wish').innerHTML = wish.length ? wish.map(w => {
-    const p = wishPrices[w.id], hit = p && p.price <= w.target;
+    const cached = wishPrices[w.id];
+    const p = cached?.cc === w.cc && cached.currency === REGIONS[w.cc][1] ? cached : null;
+    const hit = p && p.price <= w.target;
     return `<div class="wrow${hit ? ' hit' : ''}">
       <img src="${esc(safeImg(w.img))}" data-id="${esc(w.id)}" alt="">
       <div><a class="name" data-focus="name-${esc(w.id)}" href="https://store.steampowered.com/app/${esc(w.id)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><b>${esc(w.name)}</b></a>
-        <div class="cur">${p ? `Ahora: ${new Intl.NumberFormat("es-ES", { style: "currency", currency: REGIONS[w.cc][1] }).format(p.price)}${p.off ? ` (-${p.off}%)` : ''}${hit ? ' · ¡por debajo de tu límite!' : ''}` : 'Precio no disponible'}</div></div>
+        <div class="cur">${p ? `Precio consultado: ${new Intl.NumberFormat("es-ES", { style: "currency", currency: REGIONS[w.cc][1] }).format(p.price)}${p.off ? ` (-${esc(p.off)}%)` : ''}${hit ? ' · Dentro de tu límite' : ''}` : 'Precio no disponible'}</div></div>
       <label class="wt">${w.cc} · Avisar si ≤ (${REGIONS[w.cc][1]})<input class="wt-in" data-focus="limit-${esc(w.id)}" aria-label="Límite de ${esc(w.name)} en ${REGIONS[w.cc][1]}" data-id="${esc(w.id)}" value="${esc(String(w.target).replace('.', ','))}" inputmode="decimal"></label>
       <button class="del" data-focus="remove-${esc(w.id)}" aria-label="Quitar ${esc(w.name)} de vigilancia" data-id="${esc(w.id)}">Quitar</button></div>`;
   }).join('') : '<p class="hint">Todavía no vigilas ningún juego.</p>';
@@ -1932,7 +2313,20 @@ function renderWish() {
   }
 }
 async function refreshWish() {
-  try { wishPrices = (await chrome.runtime.sendMessage({ type: 'check' })) || {}; } catch (e) {}
+  try {
+    const result = await chrome.runtime.sendMessage({ type: 'check' });
+    if (result?.prices) {
+      wishPrices = result.prices;
+      $('wishStatus').textContent = result.error || result.warning || '';
+    } else {
+      wishPrices = {};
+      $('wishStatus').textContent = result?.error || result?.warning ||
+        'No se pudo actualizar la vigilancia. Los precios pueden no estar actualizados.';
+    }
+  } catch {
+    wishPrices = {};
+    $('wishStatus').textContent = 'No se pudo actualizar la vigilancia. Los precios pueden no estar actualizados.';
+  }
   renderWish();
 }
 async function saveWish(update) {
@@ -1980,7 +2374,7 @@ async function diag() {
   for (const [name, u] of tests) {
     status('Diagnóstico… ' + name);
     try {
-      const r = await fetch(u), t = await r.text();
+      const r = await fetch(u, { credentials: 'omit' }), t = await r.text();
       out.push(`${name}: ${r.status === 403 || denied(t) ? 'DENEGADO' : r.ok ? 'OK' : 'error ' + r.status}`);
     } catch (e) { out.push(`${name}: sin respuesta`); }
     await sleep(500);
@@ -2001,6 +2395,7 @@ async function copyReport() {
     r.at ? `Última búsqueda (${new Date(r.at).toLocaleString('es-ES')}): precio máx. ${r.max}, packs ${r.packs ? 'sí' : 'no'}, ${r.found} encontradas, ${r.shown} mostradas, ${r.coverage?.trim() || (r.fullTags ? 'etiquetas por lote' : 'etiquetas por cruce')}${r.partial ? ', resultados parciales' : ''}`
       : 'Todavía no ha hecho ninguna búsqueda.',
     r.at ? `Tiempos: gustos ${sx(r.ms && r.ms.ctx)}, ofertas ${sx(r.ms && r.ms.deals)}, etiquetas hasta ${sx(r.ms && r.ms.tags)}, total ${sx(r.ms && r.ms.total)}` : '',
+    r.at && r.stats ? `Rendimiento: ${r.stats.requests ?? 0} consultas de catálogo · ${r.stats.cacheHits ?? 0} aciertos de caché · ${r.stats.bulkBatches ?? 0} lotes de etiquetas${Number.isFinite(r.stats.heapMB) ? ` · memoria ${r.stats.heapMB} MB` : ''}` : '',
     r.at && Object.keys(r.filtros || {}).length ? `Filtros usados: ${JSON.stringify(r.filtros)}` : '',
     'Errores recientes:',
     ...((s.errlog || []).slice(-10).map(x => `  ${x.t.slice(0, 19).replace('T', ' ')} ${x.w ? '[' + x.w + '] ' : ''}${x.m}`)),
@@ -2010,12 +2405,16 @@ async function copyReport() {
   catch (e) { status('No se pudo copiar el informe.'); }
 }
 
-function watchTarget() {
-  const value = num($('max').value);
-  return Number.isFinite(value) && value > 0 ? value : 15;
+function watchTarget(prefix = 'No se guardó la vigilancia.') {
+  const { limit, error } = readBudget();
+  if (!error) return limit;
+  status(prefix + ' ' + error);
+  return null;
 }
 
 async function importWishlist() {
+  const region = cc, target = watchTarget('No se importó la wishlist.');
+  if (target === null) return;
   setBusy(true);
   try {
     status('Leyendo tu wishlist de Steam…');
@@ -2038,7 +2437,7 @@ async function importWishlist() {
     const have = new Set(wish.map(w => w.id));
     const fresh = ids.filter(id => !have.has(id));
     if (!fresh.length) return status('Tu wishlist ya está toda en la lista de vigilancia.');
-    const target = watchTarget(), region = cc, additions = [];
+    const additions = [];
     let k = 0;
     await pool(fresh, 4, async id => {
       let name = '';
@@ -2048,9 +2447,11 @@ async function importWishlist() {
     });
     if ((fromSession && (await authInfo())?.steamid !== sid) || configured !== $('sid').value.trim())
       throw new Error('Cambió la cuenta o la sesión. Vuelve a importar.');
+    if (cc !== region) throw new Error('Cambió el país. Comprueba el límite y vuelve a importar.');
     await addWatched(additions); await refreshWish();
-    status(`Importados ${fresh.length} juegos con límite de ${eur(target)}. Ajusta el límite de cada uno en la lista.`);
-  } catch (e) { logErr(e); status(e.message); }
+    const limit = new Intl.NumberFormat('es-ES', { style: 'currency', currency: REGIONS[region][1] }).format(target);
+    status(`Importados ${fresh.length} juegos con límite de ${limit}. Ajusta el límite de cada uno en la lista.`);
+  } catch (e) { logErr(e); status(redact(e.message)); }
   finally { setBusy(false); }
 }
 
@@ -2114,7 +2515,7 @@ function readBackup(data) {
       if (!Array.isArray(value)) invalid();
       out.wish = value.map(w => {
         if (!record(w) || typeof w.id !== 'string' || !/^\d+$/.test(w.id) || seen.has(w.id) ||
-            typeof w.name !== 'string' || !Number.isFinite(w.target) || w.target <= 0 ||
+            typeof w.name !== 'string' || !Number.isFinite(w.target) || readBudget(w.target).error ||
             ('cc' in w && (typeof w.cc !== 'string' || !Object.hasOwn(REGIONS, w.cc)))) invalid();
         seen.add(w.id);
         return { ...pick(w, ['name', 'id', 'target', 'cc']),
@@ -2172,7 +2573,7 @@ function readBackup(data) {
   $('retryHistory').onclick = () => { historyFailed = false; view(); $('results').focus(); };
   if (s.tagids2) allTagNames = Object.values(s.tagids2).map(v => v.name).sort((a, b) => a.localeCompare(b));
   $('cc').innerHTML = Object.entries(REGIONS).map(([k, v]) => `<option value="${k}">${v[0]} (${v[1]})</option>`).join('');
-  cc = s.cc && REGIONS[s.cc] ? s.cc : 'ES'; $('cc').value = cc;
+  cc = s.cc && Object.hasOwn(REGIONS, s.cc) ? s.cc : 'ES'; $('cc').value = cc;
   PAGE = +s.psize || 20; $('psize').value = String(PAGE);
   const layout = id => {
     for (const key of ['listView', 'compact', 'grid']) $(key).checked = key === id;
@@ -2182,7 +2583,7 @@ function readBackup(data) {
   $('wishfirst').checked = !!s.wishfirst; $('packs').checked = s.packs !== false;
   const al = s.alert || {}; $('alertOn').checked = !!al.on; $('alertAff').value = al.aff || 80;
   saved = s.saved || []; renderSaved();
-  wish = (s.wish || []).map(w => ({ ...w, cc: w.cc || cc }));
+  wish = normalizeWish(s.wish);
   meta = s.meta || {}; excl = s.excl || []; hidden = new Set(s.hidden || []);
   function applySettings(changes) {
     const value = k => changes[k]?.newValue;
@@ -2191,7 +2592,7 @@ function readBackup(data) {
       $(k).value = value(k) ?? '';
       if (k === 'itad') resetHistory();
     }
-    if (changes.cc && REGIONS[value('cc')] && cc !== value('cc')) {
+    if (changes.cc && Object.hasOwn(REGIONS, value('cc')) && cc !== value('cc')) {
       cc = $('cc').value = value('cc');
       reset(); ctx = null; refreshAnalysis(); setCur();
       status('País cambiado en otra pestaña. Busca de nuevo para ver los precios locales.');
@@ -2208,7 +2609,7 @@ function readBackup(data) {
     }
     if (changes.saved) { saved = value('saved') || []; renderSaved(); }
     if (changes.wish) {
-      wish = (value('wish') || []).map(w => ({ ...w, cc: w.cc || cc }));
+      wish = normalizeWish(value('wish'));
       renderWish();
     }
     if (changes.hidden) hidden = new Set(value('hidden') || []);
@@ -2237,14 +2638,47 @@ function readBackup(data) {
     job.applyChanges = () => applySettings(job.pendingSettings);
   });
   if (s.wish?.some(w => !w.cc)) {
-    wish = await updateSetting('wish', [], list => list.map(w => ({ ...w, cc: w.cc || cc })));
+    wish = normalizeWish(await updateSetting('wish', [], list => normalizeWish(list)));
   }
   renderWish(); refreshWish();
   setCur();
   $('ver').textContent = chrome.runtime.getManifest().version;
   $('welcome').hidden = !!s.welcomed;
-  $('wok').onclick = () => { $('welcome').hidden = true; store.set({ welcomed: true }); $('search').focus(); };
-  $('helpbtn').onclick = () => { $('welcome').hidden = false; $('wok').focus(); $('welcome').scrollIntoView(); };
+  const closeWelcome = () => {
+    $('welcome').hidden = true;
+    $('max').focus?.();
+    return store.set({ welcomed: true });
+  };
+  $('welcomeGo').onclick = closeWelcome;
+  $('wok').onclick = closeWelcome;
+  $('helpbtn').onclick = () => { $('welcome').hidden = false; $('welcomeGo').focus?.(); $('welcome').scrollIntoView?.(); };
+  if (typeof document.querySelectorAll === 'function') {
+    const links = [...document.querySelectorAll('.nav a[href^="#"]')];
+    const mark = id => links.forEach(a => {
+      if (a.hash === '#' + id) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+    for (const a of links) a.addEventListener('click', () => mark(a.hash.slice(1)));
+    if (links.length && typeof window.scrollY === 'number' && typeof window.addEventListener === 'function') {
+      let pending = false;
+      const update = () => {
+        pending = false;
+        const y = window.scrollY + Math.min(180, window.innerHeight * .25);
+        let current = links[0].hash.slice(1);
+        for (const a of links) {
+          const el = document.getElementById(a.hash.slice(1));
+          if (el && el.getBoundingClientRect().top <= y) current = a.hash.slice(1);
+        }
+        mark(current);
+      };
+      window.addEventListener('scroll', () => {
+        if (pending) return;
+        pending = true;
+        setTimeout(update, 80);
+      }, { passive: true });
+      update();
+    }
+  }
   $('report').onclick = copyReport;
   $('cc').onchange = () => { cc = $('cc').value; reset(); ctx = null; refreshAnalysis(); setCur(); status('País cambiado. Busca de nuevo para ver los precios locales.'); return saveSettings({ cc }); };
   $('psize').onchange = () => { PAGE = +$('psize').value; page = 1; view(); return saveSettings({ psize: PAGE }); };
@@ -2270,7 +2704,9 @@ function readBackup(data) {
     try {
       const r = await chrome.runtime.sendMessage({ type: 'alert-now' });
       const missing = r.unscored ? ` Sin afinidad calculable para ${r.unscored} juegos.` : '';
-      status(r.error || (r.count ? `Aviso enviado: ${r.count} ofertas nuevas (${r.matches} encajan con tu umbral).` : `Sin ofertas nuevas que alcancen tu umbral (${r.matches} coincidencias).`) + missing);
+      const result = r.count ? `Aviso enviado: ${r.count} ofertas nuevas (${r.matches} encajan con tu umbral).` :
+        r.partial ? 'Comprobación incompleta.' : `Sin ofertas nuevas que alcancen tu umbral (${r.matches} coincidencias).`;
+      status(r.error || [result, r.warning, missing].filter(Boolean).join(' '));
     } catch (e) { status('No se pudo comprobar ahora. Inténtalo de nuevo.'); }
   };
   $('ssave').onclick = async () => {
@@ -2327,7 +2763,9 @@ function readBackup(data) {
     location.reload();
   };
   $('go').onclick = () => run();
+  $('emptyGo').onclick = () => run();
   $('sbtn').onclick = manual;
+  $('simbtn').onclick = similarSearch;
   $('common').onclick = findCommon;
   $('cancel').onclick = cancelSearch;
   document.addEventListener('keydown', e => {
@@ -2336,17 +2774,29 @@ function readBackup(data) {
       cancelSearch();
     }
   });
-  $('max').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) run(); };
+  $('max').onkeydown = e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    return mode === 'similar' ? similarSearch() : run();
+  };
+  for (const id of ['minUser', 'minPress', 'minOff', 'yFrom', 'yTo'])
+    $(id).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) run(); };
   $('s').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) manual(); };
+  $('sim').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) similarSearch(); };
+  $('sim').oninput = () => {
+    if (mode !== 'similar' || searchJob || !done.length || $('sim').value.trim() === similarQuery) return;
+    const text = 'El juego de referencia cambió. Pulsa «Buscar parecidos» para actualizar.';
+    clearSimilarResults(text);
+    status(text);
+  };
   $('q').oninput = () => { page = 1; view(); };
   setupAC($('q'), $('acq'), addTag);
   setupAC($('qx'), $('acx'), addExcl);
   $('sort').onchange = () => { autoSort = false; page = 1; view(); };
   $('onlyLows').onchange = () => { page = 1; view(); };
-  $('kind').onchange = async () => { await ensureKindTags(); page = 1; view(); };
+  $('kind').onchange = () => { page = 1; view(); };
   $('imp').onclick = importWishlist;
   $('diag').onclick = diag;
-  $('fresh').onclick = () => run(true);
+  $('fresh').onclick = () => mode === 'similar' && $('sim').value.trim() ? similarSearch(true) : run(true);
   $('clearFilters').onclick = () => {
     sel = []; excl = []; page = 1;
     $('onlyLows').checked = false;
@@ -2368,6 +2818,7 @@ function readBackup(data) {
       if (mode === 'common') return [g.name, g.badge, warning, g.url].filter(Boolean).join(' — ');
       return [g.name, warning, offer.priceCents === null ? 'Precio no disponible' : eur(offer.priceCents / 100),
         discountText(offer.off), g.pct != null ? `${g.pct}% usuarios` : '',
+        g.similar ? `Parecido a ${g.similar.name}: ${g.similar.percent} % (${g.similar.shared.join(', ')})` : '',
         `Afinidad ${offer.affinity === null ? '—' : offer.affinity + '%'}`,
         `Calidad del precio ${scoreText(offer.quality)}${qualitySource(offer)}`, `Recomendación ${scoreText(offer.recommendation)}`,
         offer.low ? historyText(g, offer) : '', g.url].filter(Boolean).join(' — ');
@@ -2400,15 +2851,23 @@ function readBackup(data) {
     });
     const b = e.target.closest('.wbtn');
     if (!b || !b.dataset.id) return;
-    return addWatched([{ cc, id: b.dataset.id, name: b.dataset.name, img: b.dataset.img, target: watchTarget() }]).then(refreshWish);
+    const target = watchTarget();
+    if (target === null) return;
+    return addWatched([{ cc, id: b.dataset.id, name: b.dataset.name, img: b.dataset.img, target }]).then(refreshWish);
   };
   $('wish').onchange = e => {
     const el = e.target;
     if (!el.classList.contains('wt-in')) return;
-    const w = wish.find(x => x.id === el.dataset.id), v = num(el.value);
-    if (w && Number.isFinite(v) && v > 0) return saveWish(list =>
-      list.map(item => item.id === w.id && item.cc === w.cc ? { ...item, target: v } : item)).then(refreshWish);
-    else renderWish();
+    const w = wish.find(x => x.id === el.dataset.id);
+    const { limit, error } = readBudget(el.value);
+    if (!w) return renderWish();
+    if (error) {
+      el.value = String(w.target).replace('.', ',');
+      $('wishStatus').textContent = 'Se conserva el límite anterior. ' + error;
+      return;
+    }
+    return saveWish(list =>
+      list.map(item => item.id === w.id && item.cc === w.cc ? { ...item, target: limit } : item)).then(refreshWish);
   };
   $('wish').onclick = e => {
     const id = e.target.classList.contains('del') && e.target.dataset.id;

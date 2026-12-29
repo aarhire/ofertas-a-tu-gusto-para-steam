@@ -190,7 +190,13 @@ async function page(initial = {}) {
     calls.push(input);
     return { response: { store_items: input.ids.map(({ appid }) => ({ appid, tagids: [2], ...data.items[appid] })) } };
   };
-  ctx.searchStore = async query => query.includes('category1=998') ? structuredClone(data.rows) : [];
+  ctx.searchStore = async query => {
+    if (!query.includes('category1=998')) return [];
+    const tag = /[?&]tags=(\d+)/.exec(query)?.[1];
+    if (!tag) return structuredClone(data.rows);
+    const wanted = Number(tag);
+    return structuredClone(data.rows.filter(row => (data.items[row.id]?.tagids || [2]).includes(wanted)));
+  };
   const change = async (id, value) => {
     if (typeof value === 'boolean') n[id].checked = value;
     else n[id].value = value;
@@ -540,7 +546,7 @@ test('7.4 · la comparación distingue una biblioteca explícitamente vacía de 
 });
 
 test('7.4 · cero antiguo sin recuento admite completar reseñas sin modificar la caché', async () => {
-  const dc = [{ region: 'ES', ceiling: 10, packs: false, t: Date.now(),
+  const dc = [{ region: 'ES', pricesVerified: true, ceiling: 10, packs: false, t: Date.now(),
     items: [{ ...row(1), votes: 0 }, { ...row(2), votes: 0 }, { ...row(3), votes: 12 }] }];
   const { ctx, n, data, ids, state, change } = await page({ dc, features: { minReviews: '10' } });
   ctx.searchStore = async () => { throw Error('Se esperaba la caché'); };

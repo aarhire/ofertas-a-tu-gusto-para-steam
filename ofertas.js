@@ -1,5 +1,7 @@
 // Las monedas admitidas por la extensión tienen dos decimales.
 const Ofertas = (() => {
+  const currencies = { ES: 'EUR', FR: 'EUR', IT: 'EUR', DE: 'EUR', US: 'USD', MX: 'MXN', GB: 'GBP', BR: 'BRL' };
+  const currencyFor = region => Object.hasOwn(currencies, region) ? currencies[region] : null;
   function cents(amount) {
     if (!Number.isFinite(amount) || amount < 0) return null;
     const value = Math.round(amount * 100);
@@ -7,28 +9,56 @@ const Ofertas = (() => {
   }
 
   function currentCents(game, currency) {
-    return game.currency && game.currency !== currency ? null : cents(game.price);
+    return currency && game.currency === currency ? cents(game.price) : null;
   }
 
   // El símbolo $ por sí solo no distingue EE. UU. de México.
-  function matchesCurrency(label, currency) {
-    if (!label) return true;
-    const code = label.match(/(?:^|[^A-Z])([A-Z]{3})(?![A-Z$])/)?.[1];
-    if (code && code !== currency) return false;
-    if (label.includes('€')) return currency === 'EUR';
-    if (label.includes('£')) return currency === 'GBP';
-    if (/R\$/i.test(label)) return currency === 'BRL';
-    if (/US\$/i.test(label)) return currency === 'USD';
-    if (/ME?X\$/i.test(label)) return currency === 'MXN';
-    return !label.includes('$') || currency === 'USD' || currency === 'MXN';
+  const symbols = { '€': 'EUR', '£': 'GBP', 'R$': 'BRL', 'US$': 'USD', 'MX$': 'MXN', 'MEX$': 'MXN' };
+  function markers(label) {
+    return String(label || '').toUpperCase().replace(/[\d.,\s]+/g, ' ').trim().split(' ').filter(Boolean);
+  }
+  function matchesCurrency(label, currency, declared = false) {
+    const signs = markers(label);
+    const ambiguous = sign => sign === '$' && (currency === 'USD' || currency === 'MXN');
+    const explicit = sign => (symbols[sign] || sign) === currency;
+    return (declared || signs.some(explicit)) && signs.every(s => ambiguous(s) || explicit(s));
+  }
+  const freePrice = label => /^(?:gratis|gratuit[oa]?|free(?: to play)?|kostenlos|gr[aá]tis|f2p)$/i
+    .test(String(label || '').trim().replace(/\s+/g, ' '));
+
+  // Solo el importe en céntimos de la fila. El país solicitado no prueba la divisa.
+  function steamPrice(region, raw, label, codes = [], countries = []) {
+    const currency = currencyFor(region);
+    const invalid = { price: null, currency: null };
+    const declared = codes.filter(c => c != null);
+    const same = (v, expected) => typeof v === 'string' && v.trim().toUpperCase() === expected;
+    if (!currency || declared.some(c => !same(c, currency)) ||
+        countries.some(c => c != null && !same(c, region)) ||
+        typeof raw !== 'string' || !/^\d+$/.test(raw) || !Number.isSafeInteger(+raw) || +raw > 1e11)
+      return invalid;
+    const signs = markers(label);
+    if (label && /\d/.test(label)) {
+      const amount = String(label).replace(/^[^\d]+|[^\d]+$/g, '').trim();
+      if (originalCents(null, amount, currency) !== +raw) return invalid;
+    }
+    const compatible = signs.every(s => (s === '$' && ['USD', 'MXN'].includes(currency)) || (symbols[s] || s) === currency);
+    if (+raw === 0 && (freePrice(label) || !signs.length || compatible))
+      return { price: 0, currency };
+    if (!declared.length && signs.length === 1 && signs[0] === '$' && ['USD', 'MXN'].includes(currency))
+      return { ...invalid, pendingCents: +raw };
+    if (!matchesCurrency(label, currency, declared.length > 0)) return invalid;
+    return { price: +raw / 100, currency };
   }
 
   // Precio tachado de la misma fila de Steam. Evitar parseFloat, que aceptaría
   // importes incompletos y perdería los céntimos tras una coma.
   function originalCents(raw, label, currency) {
-    const text = (label || '').trim().toUpperCase().replace(/\s+/g, ' ');
-    if (!matchesCurrency(text, currency)) return null;
-    if (raw != null) return /^\d+$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : null;
+    const text = String(label ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
+    if (!matchesCurrency(text, currency, true)) return null;
+    if (raw != null) {
+      if (typeof raw !== 'string' || !/^\d+$/.test(raw) || !Number.isSafeInteger(+raw)) return null;
+      return !text || originalCents(null, text, currency) === +raw ? +raw : null;
+    }
     const parts = /^([^\d ]*) *(\d[\d., ]*?) *([^\d ]*)$/.exec(text);
     if (!parts || (parts[1] && parts[3])) return null;
     const symbol = parts[1] || parts[3];
@@ -50,6 +80,8 @@ const Ofertas = (() => {
   }
 
   function history(low, region, currency) {
+    if (!currency || currencyFor(region) !== currency ||
+        [low?.region, low?.country, low?.price?.country].some(c => c != null && String(c).toUpperCase() !== region)) return null;
     const amountCents = cents(low?.price?.amount);
     if (amountCents === null || low.price.currency !== currency) return null;
     const shop = typeof low.shop?.name === 'string' ? low.shop.name.trim().replace(/\s+/g, ' ') : '';
@@ -64,7 +96,7 @@ const Ofertas = (() => {
 
   // Solo se combinan señales observadas. Un cero explícito sí cuenta.
   function evaluate(game, low, region, currency) {
-    const priceCents = currentCents(game, currency);
+    const priceCents = currencyFor(region) === currency ? currentCents(game, currency) : null;
     const comparable = !game.bundle && priceCents !== null && low?.region === region && low?.currency === currency &&
       Number.isSafeInteger(low?.amountCents) && low.amountCents >= 0;
     const differenceCents = comparable ? priceCents - low.amountCents : null;
@@ -79,7 +111,7 @@ const Ofertas = (() => {
       differenceCents, isLow: comparable && differenceCents <= 0 };
   }
 
-  return { currentCents, matchesCurrency, originalCents, discount, history, evaluate };
+  return { currencyFor, steamPrice, currentCents, matchesCurrency, originalCents, discount, history, evaluate };
 })();
 
 if (typeof module !== 'undefined') module.exports = Ofertas;

@@ -1,10 +1,18 @@
 # Ofertas a tu gusto para Steam
 
+## Estado de 8.0 en preparación
+
+La rama feature/8.0-cierre continúa desde feature/7.10-parecidos-juego, ya aprobada por el propietario en su rama. El propietario autorizó continuar con 8.0 tras el push de 7.10 y aprobó preparar su cierre técnico. El manifiesto declara 8.0. Se ha generado el paquete limpio `steam-ofertas-8.0.zip` con `scripts/empaquetar.cjs` y se ha comprobado su instalación en Chrome y Edge con `scripts/validar-navegadores.cjs --paquete`; también se añadieron `PRIVACIDAD.md` y `DISTRIBUCION.md`. Las pruebas con cuentas y servicios reales autorizados, lector de pantalla, zoom y capturas manuales siguen pendientes. Publicar requiere una decisión expresa. Las secciones históricas inferiores describen estados anteriores.
+
+El hito 7.10 añadió el buscador de juegos parecidos por etiquetas de Steam, con presupuesto por juego y explicación de coincidencias. El hito 7.9 completó la validación automatizada en Chrome y Edge; las pruebas manuales pendientes se conservan en PRUEBAS.md.
+
+El hito 7.7 añadió cobertura de etiquetas y packs, bibliotecas parciales, duración compartida y comparación de la mejor opción individual con la combinación. El hito 7.6 verificó moneda, región e importe en Ofertas.steamPrice, la confirmación de símbolos ambiguos por aplicación con ConfirmarPrecios.lote, la caché regional con pricesVerified, las consultas públicas sin credenciales y la recuperación de alarmas y avisos en background.js. PRUEBAS_MANUALES.md recoge los límites y los procedimientos reproducibles.
+
 ## Continuidad del hito 7.5
 
 La referencia v7.4-baseline conserva el origen. En el cierre de 7.5 se sustituyó el POST por steamWishLink, un enlace a la ficha oficial. authInfo y sessionData mantienen la lectura verificada para personalizar, identificar deseados e importar a vigilancia. No hay acceso directo a cookies. Los cambios hechos en Steam se leen al repetir la búsqueda. updateSetting coordina listas con Web Locks, applySettings sincroniza pestañas y readBackup valida copias.
 
-El propietario confirmó el reconocimiento de cuenta, el comportamiento sin sesión y la persistencia con importación y exportación. Consulta PRUEBAS_MANUALES.md para las migraciones y las pruebas de navegador. El alcance autorizado incluye 7.6, sin fusión de su PR ni cambios de versión o desarrollo de 7.7.
+El propietario confirmó el reconocimiento de cuenta, el comportamiento sin sesión y la persistencia con importación y exportación. Consulta PRUEBAS_MANUALES.md para las migraciones y las pruebas de navegador. El alcance autorizado incluye 7.6; la versión del manifiesto se actualizó a 7.6 con autorización del propietario, sin fusión de su PR ni desarrollo de 7.7.
 
 La nueva serie de tests/matematicas.test.cjs usa semilla 7501 y 500 catálogos de nueve juegos. Se desconoce la semilla de la comprobación puntual anterior. Consulta AGENTS.md, README.md, CHANGELOG.md, ROADMAP.md y PRUEBAS_MANUALES.md. La descripción histórica siguiente sirve como referencia de 7.4.
 
@@ -26,15 +34,21 @@ Localiza la raíz que contiene `manifest.json`, `app.html` y `app.js`. Para cont
 
 | Hito | Alcance que ya existe en el código |
 |---|---|
-| 6.9 | Correcciones de caché, presupuestos decimales, avisos por país, privacidad de copias e inicio de pruebas automáticas. Es la versión declarada en el manifiesto. |
+| 6.9 | Correcciones de caché, presupuestos decimales, avisos por país, privacidad de copias e inicio de pruebas automáticas. Versión declarada antes de 7.6. |
 | 7.0 | Motor de afinidad, historial, actividad reciente, deseados, votos reversibles y explicaciones. |
 | 7.1 | Navegación, tres vistas, perfiles editables, resultados progresivos, cancelación y controles de teclado. |
 | 7.2 | Calidad del precio, recomendación combinada, mínimos históricos por región y tratamiento de datos ausentes. |
 | 7.3 | Optimizador con seis criterios, límite conjunto, saldo y protección ante cálculos excesivos. |
 | 7.4 | Filtros de características, datos desconocidos y búsqueda de juegos en común. |
-| 8.0 | Objetivo pendiente de estabilización, revisión independiente, pruebas reales y preparación del paquete. |
+| 7.5 | Lectura de deseados mediante enlace oficial, seguridad, sincronización y copias. |
+| 7.6 | Precios, moneda regional, fallos de red, avisos y recuperación de alarmas. |
+| 7.7 | Cobertura de etiquetas y packs, bibliotecas parciales, duración y comparación de presupuesto. |
+| 7.8 | Primera búsqueda guiada, accesibilidad, teclado, rendimiento y cargador con personajes. |
+| 7.9 | Validación integral en Chrome y Edge; cuentas y revisión manual pendientes. |
+| 7.10 | Buscador de juegos parecidos por etiquetas, con presupuesto por juego. |
+| 8.0 | Cierre técnico: manifiesto 8.0, paquete limpio, privacidad y permisos; publicación pendiente de decisión expresa. |
 
-Los números 7.0 a 7.4 identifican hitos de trabajo. No hay que interpretar la tabla como un historial de versiones publicadas. El 18 de diciembre pasaron 109 pruebas locales, sin fallos ni omisiones. La suite combina pruebas de lógica con integraciones simuladas. Queda por demostrar el comportamiento de la extensión instalada, de las cuentas, de los servicios reales y de las notificaciones. No hay evidencia suficiente para declarar lista la 8.0.
+Los números 7.0 a 8.0 identifican hitos de trabajo. No hay que interpretar la tabla como un historial de versiones publicadas. El 23 de diciembre pasaron 251 pruebas locales, sin fallos ni omisiones. La suite combina pruebas de lógica con integraciones simuladas y validaciones en navegadores reales. Queda por demostrar el comportamiento con cuentas y servicios reales, lector de pantalla, zoom y notificaciones visuales. No hay evidencia suficiente para declarar lista la 8.0.
 
 ## 3. Cómo probarla por primera vez
 
@@ -144,6 +158,7 @@ La vigilancia evita repetir el mismo precio o avisar por una subida dentro del l
 | `app.js` | Coordinación de la interfaz y las peticiones. Empezar por `run`, `buildContext`, `loadDeals`, `manual`, `findCommon`, `view`, `loadLows`, `renderBudget` y `readBackup`. |
 | `gustos.js` | Muestreo, aprendizaje por etiquetas, votos y puntuación. El motor se comparte entre la interfaz y los avisos. |
 | `ofertas.js` | Evaluación del precio, descuento, mínimo histórico, divisas y recomendación. |
+| `red.js` | Consultas públicas de Steam con credenciales omitidas, tiempo máximo, reintentos limitados y confirmación de dólares por aplicación. |
 | `optimizador.js` | Selección de juegos por presupuesto y criterio. |
 | `filtros.js` | Normalización de características y comprobación de coincidencias. |
 | `background.js` | Apertura de la pestaña, alarmas, notificaciones, vigilancia y aviso diario. |
@@ -151,7 +166,7 @@ La vigilancia evita repetir el mismo precio o avisar por una subida dentro del l
 | `LEEME.md`, `PRUEBAS.md` | Guía funcional y comprobaciones manuales. |
 | `tests/*.test.cjs` | Pruebas con el ejecutor integrado de Node.js. Hay pruebas por hito, de regresión, votos, combinaciones y optimización. |
 
-El navegador carga `gustos.js`, `ofertas.js`, `optimizador.js`, `filtros.js` y finalmente `app.js`. Antes de modificar módulos compartidos comprueba su uso tanto en la página como en el servicio de fondo y en los entornos simulados de las pruebas. No se necesita un servidor de desarrollo ni compilación para cargar la carpeta.
+El navegador carga `gustos.js`, `ofertas.js`, `red.js`, `optimizador.js`, `filtros.js` y finalmente `app.js`. Antes de modificar módulos compartidos comprueba su uso tanto en la página como en el servicio de fondo y en los entornos simulados de las pruebas. No se necesita un servidor de desarrollo ni compilación para cargar la carpeta.
 
 **Servicios externos.** Steam Store aporta sesión, catálogo, descuentos y lectura de la wishlist. La API de Steam aporta información de cuenta y biblioteca, según permisos y visibilidad. SteamSpy sirve de respaldo para etiquetas. IsThereAnyDeal aporta el historial opcional. Algunas consultas dependen de rutas internas y del HTML de Steam. Cambios del proveedor, límites de peticiones o datos incompletos pueden provocar fallos aun cuando todas las pruebas locales pasen.
 
@@ -208,4 +223,4 @@ Se han comentado gráficas de evolución de precios, descubrimiento de juegos po
 
 ## 14. Mensaje de arranque para el siguiente chat
 
-> Estoy desarrollando **Ofertas a tu gusto para Steam**, una extensión de Chromium en español. Usa este documento como contexto y contrástalo con la carpeta de código actual. Mi prioridad es que el usuario pueda decidir qué comprar según sus gustos y presupuesto, con precios fiables y recomendaciones explicables. El manifiesto sigue en 6.9 y hay funciones de los hitos 7.0 a 7.4 en desarrollo. Quiero preparar una 8.0 estable. Empieza por comprobar el estado de los archivos y ejecutar las pruebas. Identifica qué puntos necesitan validación real y prioriza problemas reproducibles de precios, datos, funcionamiento y experiencia de uso. Conserva el trabajo actual, los ajustes de los usuarios y la arquitectura local. Distingue siempre entre lo implementado, lo verificado con simulaciones y lo probado en un navegador real. Si no tienes acceso a los archivos, pídeme la carpeta actual o una copia sin credenciales. No presupongas que el ZIP antiguo contiene las últimas funciones.
+> Estoy desarrollando **Ofertas a tu gusto para Steam**, una extensión de Chromium en español. Usa este documento como contexto y contrástalo con la carpeta de código actual. Mi prioridad es que el usuario pueda decidir qué comprar según sus gustos y presupuesto, con precios fiables y recomendaciones explicables. El manifiesto declara 8.0 y están implementados los hitos 7.0 a 7.10; 8.0 está en preparación con paquete limpio y validación manual pendiente. Quiero preparar una 8.0 estable. Empieza por comprobar el estado de los archivos y ejecutar las pruebas. Identifica qué puntos necesitan validación real y prioriza problemas reproducibles de precios, datos, funcionamiento y experiencia de uso. Conserva el trabajo actual, los ajustes de los usuarios y la arquitectura local. Distingue siempre entre lo implementado, lo verificado con simulaciones y lo probado en un navegador real. Si no tienes acceso a los archivos, pídeme la carpeta actual o una copia sin credenciales. No presupongas que el ZIP antiguo contiene las últimas funciones.

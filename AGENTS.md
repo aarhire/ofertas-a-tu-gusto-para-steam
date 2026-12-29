@@ -10,7 +10,7 @@ Lee CONTEXTO_PROYECTO.md, README.md, ROADMAP.md y CHANGELOG.md. Confirma el hito
 
 - app.html carga scripts clásicos. app.js coordina red, estado, caché, cuenta e interfaz.
 - gustos.js calcula afinidad y votos y también lo importa background.js para los avisos. El servicio de fondo coordina alarmas y vigilancia.
-- ofertas.js compara precios por región y moneda. optimizador.js selecciona por presupuesto en céntimos. filtros.js normaliza características y cruza bibliotecas.
+- ofertas.js valida y compara precios por región y moneda. red.js comparte las consultas públicas del catálogo y la confirmación de dólares por aplicación entre interfaz y servicio. Carga ambos en ese orden. optimizador.js selecciona por presupuesto en céntimos. filtros.js normaliza características y cruza bibliotecas.
 - manifest.json declara permisos, recursos y servicio de fondo. Mantén los iconos necesarios y excluye herramientas locales del paquete.
 
 Usa JavaScript compatible con Chromium, sangría de dos espacios y mensajes en español. Mantén explícita la diferencia entre cero y dato desconocido. Evita mezclar monedas o inventar datos. Revisa todos los consumidores de módulos compartidos.
@@ -26,6 +26,12 @@ Get-ChildItem -File -Filter *.js | ForEach-Object {
 ```
 
 Reproduce cada defecto, añade regresiones deterministas y ejecuta la suite antes y después. No rebajes las pruebas. Registra por separado simulaciones, inspección y verificaciones reales en PRUEBAS_MANUALES.md. Revisa también PRUEBAS.md y LEEME.md.
+
+## Automatización local
+
+- `.commandcode/settings.json` enlaza hooks: estado de Git al iniciar, bloqueo de comandos destructivos y verificación automática al terminar si cambian JS o pruebas.
+- `.commandcode/agents/` define los revisores `seguridad-revisor`, `calidad-revisor` y el agente de `regresiones`.
+- Los skills `/verificar` y `/preparar-pr` resumen las comprobaciones y la revisión previa a una PR.
 
 ## Seguridad y revisión
 

@@ -1,0 +1,38 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .commandcode/hooks/session-start.cjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "shell|write|edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .commandcode/hooks/guard-tools.cjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .commandcode/hooks/verify-stop.cjs",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Comprobar sintaxis JavaScript
+        run: |
+          for file in *.js; do
+            node --check "$file"
+          done
+      - name: Ejecutar la suite local
+        run: node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cjs

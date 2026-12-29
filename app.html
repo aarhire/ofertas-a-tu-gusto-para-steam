@@ -1,40 +1,72 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ofertas a tu gusto</title>
 <style>
-:root{color-scheme:dark;--bg:#0e1922;--panel:#182934;--line:#38505f;--ink:#edf5fa;--muted:#b0c5d2;--acc:#87e2c6;--acc-ink:#0b2a22}
+:root{color-scheme:dark;--bg:#0e1922;--bg-deep:#0b141c;--bg-soft:#13232d;--panel:#182934;--panel-2:#1c3340;--line:#38505f;--line-soft:#2a4352;--ink:#edf5fa;--muted:#b0c5d2;--acc:#87e2c6;--acc-2:#5fb9a0;--acc-ink:#0b2a22;--gold:#ffd47c;--coral:#ff9b8a;--pink:#ff8fb1;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
-main{max-width:1160px;margin:0 auto;padding:24px clamp(12px,3vw,32px) 64px;overflow-wrap:anywhere}
-h1{font-size:clamp(26px,4vw,36px);margin:0 0 4px;letter-spacing:-.025em}
-h2{font-size:20px;margin:0 0 14px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Segoe UI",sans-serif}
+.app-shell{min-height:100vh}
+.content{max-width:1120px;margin:0 auto;padding:22px clamp(14px,3vw,32px) 64px;overflow-wrap:anywhere}
+.sidebar{padding:18px 16px 0;border-bottom:1px solid var(--line-soft);background:var(--bg-deep)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-sprite{flex:0 0 32px;width:32px;height:32px;border:1px solid var(--line);border-radius:4px;background:var(--panel) url(sprites/caballero.svg) 0 0/64px 32px no-repeat;image-rendering:pixelated}
+.brand h1{font-size:25px;line-height:1.1;margin:0 0 3px;letter-spacing:-.03em}
+.brand .sub{margin:0;font-size:12.5px;line-height:1.4;max-width:34ch}
+.side-note{display:none;margin:24px 0 0;padding-top:16px;border-top:1px solid var(--line-soft);font-size:12px;line-height:1.5;color:var(--muted)}
+h2{font-size:18px;line-height:1.25;margin:0 0 12px;letter-spacing:-.015em;display:flex;align-items:center;gap:9px}
+.panel h2::before,#resultsTitle::before{content:'';flex:0 0 8px;width:8px;height:8px;background:var(--acc);border-radius:1px}
 h3{font-size:16px;margin:16px 0 6px}
-.nav{display:flex;flex-wrap:wrap;gap:6px 20px;border-block:1px solid var(--line);margin:0 0 20px;padding:8px 0}
 a{color:var(--acc);text-underline-offset:4px}
-.nav a{font-weight:600;padding:6px 0;text-decoration:none}
-.nav a:hover{text-decoration:underline}
-.skip{position:absolute;left:8px;top:-10em;padding:12px;background:var(--panel);z-index:40}
+.nav{display:flex;gap:6px;overflow-x:auto;padding:14px 0 10px;margin:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.nav a{flex:0 0 auto;white-space:nowrap;font-weight:600;padding:7px 10px;border:1px solid transparent;border-radius:4px;text-decoration:none;color:var(--muted);transition:background .15s,color .15s,border-color .15s}
+.nav a:hover{color:var(--ink);background:var(--panel)}
+.nav a[aria-current="true"]{background:var(--panel);color:var(--acc);border-color:var(--line)}
+.skip{position:absolute;left:8px;top:-10em;padding:12px;background:var(--panel);z-index:40;border-radius:4px}
 .skip:focus{top:8px}
-.skip-editor{display:inline-block;margin:8px 0;font-size:13px}
-[id]{scroll-margin-top:16px}
-.sub{color:var(--muted);margin:0 0 24px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:20px}
+.skip-editor{display:inline-block;margin:8px 0;font-size:13px;min-height:24px}
+[id]{scroll-margin-top:24px}
+.sub{color:var(--muted);margin:0 0 20px;max-width:64ch}
+.panel{background:var(--panel);border:1px solid var(--line-soft);border-radius:6px;padding:18px;margin-bottom:16px}
+#welcome{background:#162833;border-color:#38505f;border-left:3px solid var(--acc)}
+#search{border-top:2px solid var(--acc-2)}
+#account{background:#101f29}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+@media(min-width:960px){
+  .app-shell{max-width:1480px;margin:0 auto;display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+  .sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 18px 24px;border-right:1px solid var(--line-soft);border-bottom:0}
+  .brand{flex-direction:column;align-items:flex-start;gap:14px}
+  .brand-sprite{width:40px;height:40px;background-size:80px 40px}
+  .brand h1{font-size:29px}
+  .brand .sub{font-size:13px;max-width:26ch}
+  .side-note{display:block}
+  .nav{flex-direction:column;overflow:visible;gap:3px;margin-top:26px;padding:0}
+  .nav a{white-space:normal;border:0;border-left:2px solid transparent;border-radius:0 4px 4px 0;padding:9px 12px}
+  .nav a[aria-current="true"]{border-left-color:var(--acc);border-top:0;border-right:0;border-bottom:0}
+  .content{max-width:none;margin:0;padding:28px clamp(20px,3vw,40px) 64px}
+}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
-label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1;min-width:160px}
-input{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:9px 10px;font:inherit}
-:focus-visible{outline:3px solid #ffd47c;outline-offset:3px}
+label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;letter-spacing:.025em;color:var(--muted);flex:1;min-width:160px}
+input{background:var(--bg-deep);border:1px solid #567585;color:var(--ink);border-radius:4px;padding:9px 11px;font:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 input,select,button,label,.row>*{max-width:100%}
-input,select{min-width:0;border-color:#688492!important}
-input[type=checkbox]{accent-color:var(--acc);width:18px;height:18px}
-button{display:inline-flex;gap:8px;align-items:center;background:var(--acc);color:var(--acc-ink);border:0;border-radius:6px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+input,select{min-width:0;border-color:#567585}
+input,select{min-height:40px;color:var(--ink);font:inherit;font-weight:500;transition:border-color .15s,background .15s}
+input:hover,select:hover{border-color:var(--acc-2)}
+input::placeholder{color:#8ba4b4}
+input[type=checkbox]{accent-color:var(--acc);width:18px;height:18px;min-height:0}
+button{display:inline-flex;gap:8px;align-items:center;justify-content:center;background:var(--acc);color:var(--acc-ink);border:0;border-radius:4px;padding:9px 15px;min-height:40px;font:inherit;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .1s}
+button:hover:not(:disabled){filter:brightness(1.06)}
+button:active:not(:disabled){transform:translateY(1px)}
 button:disabled{opacity:.65;cursor:default}
-.price input{font-size:22px;width:140px;font-weight:600}
-.hint{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+#go,#sbtn,#simbtn,#common{padding-inline:18px}
+.price input{font:700 22px/1.2 var(--mono);width:140px;letter-spacing:-.02em}
+.hint{font-size:12.5px;line-height:1.55;color:var(--muted);margin:10px 0 0}
 .hint a{color:var(--acc)}
 [hidden]{display:none!important}
 #chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .chip{background:var(--bg);color:var(--acc);border:1px solid var(--acc);padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600}
-select{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:9px 10px;font:inherit}
-.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+select{background:var(--bg-deep);border:1px solid #567585;border-radius:4px;padding:9px 11px;font:inherit}
+.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.sec:hover:not(:disabled){background:var(--bg-soft);border-color:var(--acc);color:var(--acc)}
 .chip.x{color:#ff9b8a;border-color:#ff9b8a}
 .ac{position:relative}
 .ac input{width:100%}
@@ -67,27 +99,33 @@ select{background:var(--bg);border:1px solid var(--line);color:var(--ink);border
 .scores{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:13px;margin:5px 0}
 .scores b{color:var(--acc);font-variant-numeric:tabular-nums}
 #historyStatus{margin:4px 0}
-.hbtn{display:block;margin:2px 0 0 auto;background:none;border:0;color:var(--muted);font-size:12px;padding:2px 0;cursor:pointer}
+.hbtn{display:block;margin:2px 0 0 auto;background:none;border:0;color:var(--muted);font-size:12px;padding:2px 0;cursor:pointer;min-height:24px}
 .hbtn:hover{color:var(--ink)}
 .pref{margin:5px 5px 0 0;padding:4px 8px;font-size:12px}
 .pref[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
-#wish{max-height:480px;overflow:auto}
+#wish{max-height:480px;overflow:auto;padding:4px}
 #loader{margin:0 0 10px}
 .barrow{display:flex;gap:10px;align-items:center}
-.bar{flex:1;height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.barwrap{position:relative;flex:1;min-width:0;padding-top:18px}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
 .bar i{display:block;height:100%;width:2%;border-radius:99px;background:repeating-linear-gradient(45deg,var(--acc) 0 12px,#5fb9a0 12px 24px);background-size:34px 100%;animation:mv 1s linear infinite;transition:width .35s ease}
+.cameo{position:absolute;bottom:8px;left:clamp(8px,calc(var(--p,2) * 1%),calc(100% - 8px));width:16px;height:16px;margin-left:-8px;background-repeat:no-repeat;background-size:32px 16px;image-rendering:pixelated;pointer-events:none;animation:andar .5s linear infinite}
 @keyframes mv{to{background-position:34px 0}}
-@media (prefers-reduced-motion:reduce){.bar i{animation:none;transition:none}}
+@keyframes andar{0%,49%{background-position:0 0}50%,100%{background-position:-16px 0}}
+@media (prefers-reduced-motion:reduce){.bar i{animation:none;transition:none}.pill{transition:none}.cameo{display:none}.barwrap{padding-top:0}}
+#pct,#ver,.aff,.pr b,.scores b,.off{font-family:var(--mono);font-variant-numeric:tabular-nums}
 #pct{font-size:13px;color:var(--muted);min-width:38px;text-align:right}
 #status{white-space:pre-line;color:var(--muted);margin:0 0 14px;min-height:22px}
-.game{display:grid;grid-template-columns:184px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 10px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+#list:not(:empty):not(.grid){background:#101f29;border:1px solid var(--line-soft);border-radius:6px;overflow:hidden}
+.game{display:grid;grid-template-columns:184px minmax(0,1fr) auto;gap:16px;align-items:center;padding:15px 14px;border-bottom:1px solid var(--line-soft);color:inherit;text-decoration:none;transition:background .15s}
+.game:last-child{border-bottom:0}
 .game:hover{background:var(--panel)}
-.game img{width:184px;height:69px;object-fit:cover;border-radius:4px;background:var(--line)}
+.game img{width:184px;height:69px;object-fit:cover;border-radius:3px;background:var(--line);border:1px solid var(--line-soft)}
 .name{font-weight:600}
 .tags{font-size:12.5px;color:var(--muted)}
 .right{text-align:right;min-width:0}
-.aff{font-size:20px;font-weight:700;color:var(--acc)}
-.pr{font-size:13px}.pr b{font-size:15px}
+.aff{font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--acc)}
+.pr{font-size:13px}.pr b{font-size:16px}
 .off{background:#38551d;color:#dcff9e;padding:1px 6px;border-radius:3px;font-size:12px;margin-right:6px}
 .game img{display:block}
 .name{color:inherit;text-decoration:none}.name:hover{text-decoration:underline}
@@ -105,7 +143,12 @@ select{background:var(--bg);border:1px solid var(--line);color:var(--ink);border
 .wrow input{width:90px}
 .cur{font-size:13px;color:var(--muted)}
 .del{background:transparent;color:var(--muted);border:1px solid var(--line);padding:4px 10px;font-size:13px}
-details>summary{cursor:pointer;font-weight:600}
+summary{cursor:pointer;font-weight:600;color:var(--ink);list-style:none;display:flex;align-items:center;gap:8px;padding:7px 0;min-height:36px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:'+';flex:0 0 18px;width:18px;height:18px;border:1px solid var(--line);border-radius:3px;display:grid;place-items:center;color:var(--acc);font:700 14px/1 var(--mono);transition:background .15s,border-color .15s}
+details[open]>summary::before{content:'−';border-color:var(--acc);background:var(--bg-soft)}
+summary:hover{color:var(--acc)}
+details>summary{font-weight:600}
 .game button,.chip,.del{min-height:32px}
 .game .name{font-size:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
@@ -115,8 +158,6 @@ details>summary{cursor:pointer;font-weight:600}
 .grid .right button{margin:0}
 .grid .pr{flex:1 0 60%;text-align:right}
 .grid .low{width:100%}
-.empty{padding:24px 16px;text-align:center;border:1px dashed #688492;border-radius:10px;margin-bottom:20px}
-.empty p{margin:0 0 10px;color:var(--muted)}
 #profileSummary{margin:8px 0}
 #profileTags{max-height:300px;overflow:auto;padding:4px}
 .tagWeight{display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,28%);align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 0;color:var(--ink);min-width:0}
@@ -125,18 +166,29 @@ fieldset{border:0;min-width:0;margin:0;padding:0}
 #featureFields .row{margin-top:10px}
 .features{margin-top:6px;color:var(--muted);font-size:13px}
 .features ul{margin:4px 0;padding-left:18px}
-details>summary{padding:5px 0}
 #budgetPanel{margin:12px 0;border-block:1px solid var(--line);padding:6px 0}
 #budgetGoal{width:fit-content}
 #budgetResult{margin-top:12px;font-variant-numeric:tabular-nums}
 #budgetResult strong{color:var(--acc)}
 #budgetResult ul{padding-left:20px;margin:8px 0}
 #budgetResult li{margin-block:5px}
+#budgetResult .compare{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 #loader{padding:12px 0}
 #previewNote{color:var(--acc)}
-.section{margin:20px 0 28px}
 .compact .right{max-width:360px}
+.welcome-lead{color:var(--muted);margin:0 0 12px}
+.welcome-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 20px;margin:12px 0 0;padding:0;list-style:none;counter-reset:step}
+.welcome-steps li{position:relative;display:flex;gap:10px;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.welcome-steps li::before{counter-increment:step;content:counter(step);flex:0 0 22px;width:22px;height:22px;border-radius:2px;display:grid;place-items:center;background:transparent;color:var(--acc);border:1px solid var(--acc);font:700 11px/1 var(--mono);margin-top:1px}
+.welcome-steps li b{color:var(--ink)}
+.empty{padding:32px 20px;text-align:center;border:1px dashed var(--line);border-radius:6px;margin-bottom:16px;background:#101f29}
+.empty p{margin:0 0 12px;color:var(--muted)}
+.empty button{margin:4px}
+#retry{display:inline-flex;align-items:center;min-height:24px;margin:0 8px}
+.section{margin:28px 0 32px}
+#similarStatus:empty,#profileSummary:empty,#historyStatus:empty{display:none}
 @media(max-width:760px){
+  .welcome-steps{grid-template-columns:1fr;gap:8px}
   .game,.compact .game{grid-template-columns:minmax(0,1fr)}
   .game .thumb{display:none}
   .grid .thumb{display:block}
@@ -145,33 +197,54 @@ details>summary{padding:5px 0}
   .wrow{grid-template-columns:minmax(0,1fr) auto}.wrow img{display:none}.wrow>div{grid-column:1/-1}
   .wrow label{min-width:0}
 }
+@media(max-width:640px){
+  input,select{font-size:16px}
+}
 @media(max-width:440px){
   .row>label:not(.chk),.row>button{flex-basis:100%}
-  .panel{padding:12px}
+  .panel{padding:14px}
   .row>button{justify-content:center}
-  .game button,.chip,.del{min-height:40px}
+  .game button,.chip,.del{min-height:44px}
   .price input{width:100%}
+  .actions>button{flex:1 1 100%}
 }
-</style></head><body><main>
+@media (prefers-reduced-motion:reduce){
+  .nav a,button,input,select,summary,.game{transition:none}
+}
+</style></head><body>
 <a class="skip" href="#results">Saltar a resultados</a>
-<h1>Ofertas a tu gusto</h1>
-<p class="sub">Encuentra juegos de Steam que encajen con tus gustos y tu presupuesto.</p>
-<nav class="nav" aria-label="Secciones">
-  <a href="#search">Ofertas</a><a href="#lookup">Buscar por nombre</a><a href="#together">Juegos en común</a><a href="#taste">Mis gustos</a>
-  <a href="#results">Resultados</a><a href="#wishpanel">Vigilancia</a><a href="#settings">Avisos y ajustes</a>
-</nav>
-<div class="panel" id="welcome" hidden>
-  <b>Bienvenido</b> — así se usa en 3 pasos:
-  <ol style="margin:8px 0 8px 18px;padding:0">
-    <li><b>Inicia sesión en Steam</b> en este navegador (store.steampowered.com). No hace falta API key: se detecta tu cuenta sola.</li>
-    <li>Escribe un <b>precio máximo</b> y pulsa <b>Buscar ofertas</b>. La primera búsqueda tarda más; después usa datos guardados durante 3 horas.</li>
-    <li>Filtra por <b>etiquetas, tipo, año o valoración</b>, y usa <b>★ Vigilar</b> (aviso de precio) o <b>♡ Gestionar wishlist en Steam</b>. Comprueba la cuenta en la ficha oficial y vuelve a buscar tras cambiar tus deseados.</li>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-sprite" aria-hidden="true"></span>
+    <div>
+      <h1>Ofertas a tu gusto</h1>
+      <p class="sub">Encuentra juegos de Steam que encajen con tus gustos y tu presupuesto.</p>
+    </div>
+  </div>
+  <nav class="nav" aria-label="Secciones">
+    <a href="#search" aria-current="true">Ofertas</a><a href="#lookup">Buscar por nombre</a><a href="#similar">Juegos parecidos</a><a href="#together">Juegos en común</a><a href="#taste">Mis gustos</a>
+    <a href="#results">Resultados</a><a href="#wishpanel">Vigilancia</a><a href="#settings">Avisos y ajustes</a>
+  </nav>
+  <p class="side-note">Procesamiento local.<br>Sin servidor propio ni IA de pago.</p>
+</aside>
+<main class="content">
+<div class="panel" id="welcome" role="region" aria-labelledby="welcomeTitle" hidden>
+  <h2 id="welcomeTitle">Bienvenido</h2>
+  <p class="welcome-lead">Encuentra juegos de Steam que encajen contigo y con tu presupuesto.</p>
+  <ol class="welcome-steps">
+    <li><span><b>Inicia sesión en Steam</b> en este navegador (<a href="https://store.steampowered.com/" target="_blank" rel="noopener noreferrer">store.steampowered.com, también puedes buscar sin sesión</a>). No hace falta API key: se detecta tu cuenta sola.</span></li>
+    <li><span>Escribe un <b>precio máximo</b> y pulsa <b>Buscar ofertas</b>. La primera búsqueda tarda más; después usa datos guardados durante 3 horas.</span></li>
+    <li><span>Filtra por <b>etiquetas, tipo, año o valoración</b>, y usa <b>★ Vigilar</b> (aviso de precio) o <b>♡ Gestionar wishlist en Steam</b>. Comprueba la cuenta en la ficha oficial y vuelve a buscar tras cambiar tus deseados.</span></li>
   </ol>
-  <p class="hint" style="margin-top:0">Si falla con perfil privado, pon públicos los «detalles del juego» en tu perfil de Steam.</p>
+  <p class="hint">Si falla con perfil privado, pon públicos los «detalles del juego» en tu perfil de Steam.</p>
   <details><summary>Privacidad y límites</summary>
-    <p class="hint">La extensión lee tu sesión de Steam mediante un token temporal y guarda en el almacenamiento local del navegador, sin cifrar, tus ajustes y, si la usas, tu API key. Los datos solo se envían a Steam, SteamSpy e IsThereAnyDeal: no hay ningún servidor propio. Usa direcciones internas de Steam que no son oficiales y pueden cambiar sin aviso. Si haces muchas consultas seguidas, Steam puede limitar tu conexión un rato. La copia de ajustes excluye las claves API, pero puede contener identificadores personales.</p>
+    <p class="hint">La extensión lee tu sesión de Steam mediante un token temporal y, si la usas, tu lista de deseados desde la tienda. Guarda en el almacenamiento local del navegador, sin cifrar, tus ajustes, tu API key si la usas, SteamID64 propios y familiares, deseados, votos, perfiles, vigilancia y cachés de ofertas y etiquetas. Los datos solo se envían a Steam, SteamSpy e IsThereAnyDeal: no hay ningún servidor propio. Usa direcciones internas de Steam que no son oficiales y pueden cambiar sin aviso. Si haces muchas consultas seguidas, Steam puede limitar tu conexión un rato. La copia de ajustes excluye las claves API, pero puede contener identificadores personales.</p>
   </details>
-  <button id="wok" class="sec" style="margin-top:10px">Entendido</button>
+  <div class="actions">
+    <button id="welcomeGo">Empezar: buscar ofertas</button>
+    <button id="wok" class="sec">Entendido</button>
+  </div>
 </div>
 <details class="panel" id="account"><summary>Cuenta y biblioteca familiar · opcional</summary>
   <p class="hint">Si ya has iniciado sesión en Steam, puedes dejar estos campos en blanco.</p>
@@ -187,7 +260,7 @@ details>summary{padding:5px 0}
   </div>
   <p class="hint">Si has iniciado sesión en Steam en este navegador, <b>puedes dejar SteamID64 y API key en blanco</b>: se detectan solos, incluida tu biblioteca familiar. Si prefieres usarlos: tu perfil debe tener los «detalles del juego» en público; la clave es gratis en <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">steamcommunity.com/dev/apikey</a> y tu SteamID64 está en <a href="https://steamid.io" target="_blank" rel="noopener noreferrer">steamid.io</a>. Todo se guarda solo en tu navegador.</p>
 </details>
-<section class="panel" id="search" tabindex="-1"><h2>Buscar ofertas</h2><div class="row">
+<section class="panel" id="search" tabindex="-1" aria-labelledby="searchTitle"><h2 id="searchTitle">Buscar ofertas</h2><div class="row">
   <label>País<select id="cc"></select></label>
   <label class="price"><span>Precio máximo (<span id="cursym">€</span>)</span><input id="max" value="7.99" inputmode="decimal" aria-errormessage="status"></label>
   <label class="chk"><input type="checkbox" id="packs" checked> Incluir packs</label>
@@ -237,11 +310,16 @@ details>summary{padding:5px 0}
   <button id="ssave" class="sec">Guardar búsqueda actual</button><button id="sdel" class="sec">Borrar</button>
 </div>
 </section>
-<section class="panel" id="lookup" tabindex="-1"><h2>Buscar por nombre</h2><div class="row">
+<section class="panel" id="lookup" tabindex="-1" aria-labelledby="lookupTitle"><h2 id="lookupTitle">Buscar por nombre</h2><div class="row">
   <label>Buscar un juego o pack<input id="s" placeholder="Resident Evil, Hollow Knight…" autocomplete="off" aria-errormessage="status"></label>
   <button id="sbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Buscar</button>
 </div><p class="hint">Muestra cualquier juego o pack, esté en oferta o no, con su afinidad contigo.</p></section>
-<section class="panel" id="together" tabindex="-1"><h2>Juegos en común</h2>
+<section class="panel" id="similar" tabindex="-1" aria-labelledby="similarTitle"><h2 id="similarTitle">Juegos parecidos</h2><div class="row">
+  <label>Juego de referencia<input id="sim" placeholder="Disco Elysium…" autocomplete="off" aria-errormessage="status"></label>
+  <button id="simbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Buscar parecidos</button>
+</div><p class="hint">Busca juegos sueltos parecidos por etiquetas de Steam dentro de tu país y precio máximo actuales, estén o no de oferta. El precio máximo se aplica a cada juego.</p>
+<p id="similarStatus" class="hint" role="status" aria-atomic="true"></p></section>
+<section class="panel" id="together" tabindex="-1" aria-labelledby="togetherTitle"><h2 id="togetherTitle">Juegos en común</h2>
   <div class="row">
     <label>Comparar mi biblioteca con<select id="commonScope">
       <option value="any">Al menos otra biblioteca accesible</option>
@@ -251,14 +329,14 @@ details>summary{padding:5px 0}
   </div>
   <p class="hint">Introduce los SteamID64 en <a href="#account">Cuenta y biblioteca familiar</a> o usa la familia detectada si Steam identifica a los propietarios. Una copia prestada no acredita dos licencias. Para jugar juntos, filtra por cooperativo local o en línea.</p>
 </section>
-<section class="panel" id="taste" tabindex="-1"><h2>Mis gustos</h2>
+<section class="panel" id="taste" tabindex="-1" aria-labelledby="tasteTitle"><h2 id="tasteTitle">Mis gustos</h2>
   <div class="row">
     <label>Perfil de gustos<select id="profile"></select></label>
     <button class="sec" id="newProfile">Nuevo perfil</button>
   </div>
   <p id="profileSummary"></p>
   <details id="analysis"><summary>Analizar y editar mi perfil</summary>
-    <fieldset id="profileEditor">
+    <fieldset id="profileEditor" aria-label="Perfil de gustos">
       <p class="hint">Elige cuánto influye cada fuente, de 0 a 100. Son pesos relativos. Un cero desactiva esa fuente. Todos los perfiles comparten los votos y la bonificación directa de la wishlist.</p>
       <div class="row">
         <label>Nombre del perfil<input id="profileName" maxlength="40"></label>
@@ -277,19 +355,19 @@ details>summary{padding:5px 0}
       </div>
     </fieldset>
   </details>
-  <p id="profileStatus" class="hint" role="status"></p>
+  <p id="profileStatus" class="hint" role="status" aria-atomic="true"></p>
   <details><summary>¿Cómo se calcula mi afinidad?</summary>
     <p class="hint">Combinamos el historial, las últimas dos semanas y tu wishlist de Steam. Las etiquetas específicas pesan más que las generales. «Encaja por» indica de dónde viene cada coincidencia.</p>
     <p class="hint">Usa «Más como este» o «Menos como este» y repite para retirar el voto. Sin etiquetas comparables, un voto o un deseado parte del 50 %. El guion indica que faltan datos. Puedes ordenar por descuento o precio.</p>
   </details>
   <button id="resetVotes" class="sec" hidden>Restablecer valoraciones</button>
 </section>
-<section id="results" class="section" tabindex="-1">
-<h2>Resultados</h2>
-<div id="loader" hidden><div class="barrow"><div class="bar" id="progress" role="progressbar" aria-label="Progreso de la búsqueda" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barfill"></i></div><span id="pct" aria-hidden="true">0%</span>
+<section id="results" class="section" tabindex="-1" aria-labelledby="resultsTitle">
+<h2 id="resultsTitle">Resultados</h2>
+<div id="loader" hidden><div class="barrow"><div class="barwrap"><div class="bar" id="progress" role="progressbar" aria-label="Progreso de la búsqueda" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barfill"></i></div><div id="cameo" class="cameo" aria-hidden="true"></div></div><span id="pct" aria-hidden="true">0%</span>
   <button class="sec" id="cancel" aria-keyshortcuts="Escape">Cancelar</button></div></div>
 <p id="status" role="status" aria-atomic="true"></p>
-<p id="featureStatus" class="hint" role="status" hidden></p>
+<p id="featureStatus" class="hint" role="status" aria-atomic="true" hidden></p>
 <div class="row" role="radiogroup" aria-label="Presentación de resultados">
   <label class="chk"><input type="radio" name="layout" id="listView" checked> Lista</label>
   <label class="chk"><input type="radio" name="layout" id="grid"> Cuadrícula</label>
@@ -297,10 +375,10 @@ details>summary{padding:5px 0}
 </div>
 <div id="filters" class="panel" hidden>
   <div class="row">
-    <div class="ac"><label>Incluir etiqueta<input id="q" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="acq" placeholder="roguelike, co-op…" autocomplete="off"></label><div class="acl" role="listbox" aria-label="Etiquetas para incluir" id="acq" hidden></div></div>
-    <div class="ac"><label>Excluir etiqueta<input id="qx" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="acx" placeholder="ej. horror" autocomplete="off"></label><div class="acl" role="listbox" aria-label="Etiquetas para excluir" id="acx" hidden></div></div>
+    <div class="ac"><label>Incluir etiqueta<input id="q" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="acq" placeholder="roguelike, co-op…" autocomplete="off"></label><div class="acl" role="listbox" aria-label="Etiquetas para incluir" id="acq" hidden></div></div>
+    <div class="ac"><label>Excluir etiqueta<input id="qx" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="acx" placeholder="ej. horror" autocomplete="off"></label><div class="acl" role="listbox" aria-label="Etiquetas para excluir" id="acx" hidden></div></div>
     <label>Ordenar por<select id="sort">
-      <option value="aff">Afinidad contigo</option><option value="rel">Relevancia de Steam</option>
+      <option value="aff">Afinidad contigo</option><option value="similar">Parecido al juego</option><option value="rel">Relevancia de Steam</option>
       <option value="quality">Calidad del precio</option><option value="recommendation">Recomendación</option>
       <option value="price">Precio (menor a mayor)</option><option value="off">Descuento</option>
       <option value="user">Valoración de usuarios</option><option value="year">Año (más reciente)</option>
@@ -324,7 +402,7 @@ details>summary{padding:5px 0}
     <p>La afinidad mide cuánto encaja el juego contigo. La calidad del precio promedia el descuento de Steam y la cercanía al mínimo histórico (mínimo dividido por el precio actual, hasta 100 puntos). Si solo hay un dato, se usa ese. La recomendación es la media de afinidad y calidad. Un guion indica que faltan datos.</p>
     <p>IsThereAnyDeal compara varias tiendas del país elegido. El filtro muestra juegos cuyo precio en Steam iguala o mejora ese mínimo en la misma moneda. Excluye packs y juegos sin comparación. Con tu clave se consulta la página visible o, al filtrar por mínimos u ordenar por calidad o recomendación, todas las páginas filtradas.</p>
   </details>
-  <p class="hint" id="count" role="status"></p>
+  <p class="hint" id="count" role="status" aria-atomic="true"></p>
   <details id="budgetPanel" hidden>
     <summary>Combinar ofertas con mi presupuesto</summary>
     <label>¿Qué quieres maximizar?
@@ -338,7 +416,7 @@ details>summary{padding:5px 0}
       </select>
     </label>
     <p class="hint" id="budgetHint"></p>
-    <p class="hint">El precio máximo es el presupuesto total. Se usan todas las páginas filtradas y se excluyen packs, repetidos y juegos que ya tienes. En caso de empate, gana el menor gasto.</p>
+    <p class="hint">El precio máximo es el presupuesto total. Se usan todas las páginas filtradas y se excluyen packs, repetidos y juegos que ya tienes. En caso de empate, gana el menor gasto. También se compara la combinación con la mejor opción individual.</p>
     <div id="budgetResult" role="status" aria-live="polite"></div>
     <nav id="budgetPages" class="pager" aria-label="Páginas de la combinación" hidden>
       <button id="budgetPrev" class="sec">Anterior</button>
@@ -348,16 +426,17 @@ details>summary{padding:5px 0}
   <p class="hint" id="kindhint" hidden>Steam no marca qué es indie, AA o AAA, así que es una estimación: etiqueta «Indie» o «AAA» y, si no la hay, el precio original de salida (menos de ~25 € indie, 25-50 € AA, más de 50 € AAA). Juegos antiguos o con precios de salida atípicos pueden quedar mal clasificados.</p>
   <div class="row"><button id="copy" class="sec">Copiar lista</button><button id="unhide" class="sec" hidden></button></div>
 </div>
-<div id="empty" class="empty"><p id="emptyText">Elige un precio máximo o busca un juego por nombre para empezar.</p>
+<div id="empty" class="empty"><p id="emptyText" role="status" aria-live="polite" aria-atomic="true">Elige un precio máximo o busca un juego por nombre para empezar.</p>
   <a id="retry" href="#search">Ir a la búsqueda</a>
+  <button id="emptyGo">Buscar ofertas</button>
   <button class="sec" id="clearFilters" hidden>Limpiar filtros de resultados</button>
 </div>
-<p id="previewNote" role="status" hidden></p>
-<nav class="pager" aria-label="Páginas de resultados" id="pager"></nav>
+<p id="previewNote" role="status" aria-atomic="true" hidden></p>
+<nav class="pager" aria-label="Páginas de resultados" id="pager" hidden></nav>
 <div id="list" tabindex="-1" role="region" aria-label="Juegos y packs"></div>
-<nav class="pager" aria-label="Páginas al final de los resultados" id="pager2"></nav>
+<nav class="pager" aria-label="Páginas al final de los resultados" id="pager2" hidden></nav>
 </section>
-<div class="panel" id="settings" tabindex="-1"><details><summary>Avisos y copia de seguridad</summary>
+<div class="panel" id="settings" tabindex="-1" role="region" aria-label="Avisos y copia de seguridad"><details><summary>Avisos y copia de seguridad</summary>
   <div class="row" style="margin-top:12px">
     <label class="chk"><input type="checkbox" id="alertOn"> Aviso diario de ofertas nuevas con afinidad ≥</label>
     <label style="flex:0;min-width:80px"><input id="alertAff" aria-label="Afinidad mínima en porcentaje" inputmode="numeric" style="width:80px"></label>
@@ -370,16 +449,18 @@ details>summary{padding:5px 0}
     <button id="diag" class="sec" title="Comprueba si Steam te deja acceder">Diagnóstico</button>
     <input type="file" id="impfile" accept="application/json" hidden>
   </div>
-  <p class="hint">Guarda tus filtros, vigilancia, ocultos y búsquedas. Las claves API quedan fuera de la copia. Si reinstalas, vuelve a introducirlas.</p>
+  <p class="hint">Guarda tus filtros, vigilancia, ocultos, búsquedas y SteamID64 configurados. Las claves API quedan fuera de la copia. Trata el archivo como privado. Si reinstalas, vuelve a introducirlas.</p>
 </details></div>
-<div class="panel" id="wishpanel" tabindex="-1">
+<div class="panel" id="wishpanel" tabindex="-1" role="region" aria-label="Lista de vigilancia de precios">
   <details open><summary>Lista de vigilancia de precios</summary>
-  <p class="hint">Busca un juego con la lupa y pulsa «★ Vigilar». Te aviso con una notificación cuando baje del precio que indiques (se comprueba cada 3 horas y al abrir esta página). Permite las notificaciones de Chrome en tu sistema.</p>
+  <p class="hint">El precio máximo se usa como límite al vigilar juegos o importar deseados. Te aviso si el precio iguala o baja de ese límite. Se comprueba cada 3 horas y al abrir esta página. Permite las notificaciones del navegador en tu sistema.</p>
   <div class="row" style="margin-bottom:8px"><button id="imp" class="sec">Importar mi wishlist de Steam</button></div>
   <p class="hint">Cada aviso conserva el país y la moneda originales. Para cambiar el país, quita el juego y vuelve a añadirlo.</p>
+  <p class="hint" id="wishStatus" role="status" aria-atomic="true"></p>
   <div id="wish"></div></details>
 </div>
 <p class="hint" style="margin-top:24px;text-align:center">Versión <span id="ver"></span> ·
   <button id="report" class="sec" style="padding:3px 10px;font-size:12.5px">Copiar informe</button>
   <button id="helpbtn" class="sec" style="padding:3px 10px;font-size:12.5px">Ver guía</button></p>
-</main><script src="gustos.js"></script><script src="ofertas.js"></script><script src="optimizador.js"></script><script src="filtros.js"></script><script src="app.js"></script></body></html>
+</main>
+</div><script src="gustos.js"></script><script src="ofertas.js"></script><script src="red.js"></script><script src="optimizador.js"></script><script src="filtros.js"></script><script src="app.js"></script></body></html>
