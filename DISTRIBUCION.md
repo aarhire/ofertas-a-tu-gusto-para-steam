@@ -10,6 +10,8 @@ Ficha de tienda para **Ofertas a tu gusto para Steam** (versión 8.0). No public
 
 **Responsable:** Adrián Arhire · adrianarhire03@gmail.com
 
+**Independencia:** no afiliado, patrocinado ni respaldado por Valve Corporation. Steam y sus marcas pertenecen a Valve Corporation.
+
 **Política de privacidad:** https://github.com/aarhire/ofertas-a-tu-gusto-para-steam/blob/main/PRIVACIDAD.md
 
 > El repositorio es público y `PRIVACIDAD.md` está en `main`; esta es la URL que debe usarse en la ficha de Chrome Web Store y Edge Add-ons.
@@ -40,7 +42,7 @@ Incluye búsqueda por nombre, buscador de juegos parecidos a una referencia, fil
 | `https://steamspy.com/*` | Respaldo de etiquetas cuando Steam no las facilita. |
 | `https://api.isthereanydeal.com/*` | Mínimos históricos opcionales si el usuario introduce una clave. |
 
-No se solicita permiso de cookies ni acceso a pestañas. La wishlist se gestiona abriendo la ficha oficial de Steam; la extensión no escribe en cuentas de Steam.
+No se solicita permiso de cookies ni acceso a pestañas. Algunas funciones de sesión usan la sesión de Steam abierta en el navegador para consultar cuenta, biblioteca y deseados, mientras que las lecturas públicas del catálogo se hacen sin cookies. La wishlist se gestiona abriendo la ficha oficial de Steam; la extensión no escribe en cuentas de Steam.
 
 ## Declaración de datos para la tienda (borrador)
 

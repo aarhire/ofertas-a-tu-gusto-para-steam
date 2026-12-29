@@ -53,6 +53,8 @@ Los cálculos y ajustes se guardan en `chrome.storage.local`. La extensión solo
 
 Las copias de ajustes pueden contener identificadores personales, aunque excluyen las claves API. Trátalas como privadas.
 
+Este proyecto no está afiliado, patrocinado ni respaldado por Valve Corporation. Steam y sus marcas pertenecen a Valve Corporation.
+
 ## Desarrollo y pruebas
 
 Con Node.js 26 (PowerShell desde la raíz):

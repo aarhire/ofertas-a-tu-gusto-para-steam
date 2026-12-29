@@ -4,6 +4,8 @@ Política de privacidad y explicación de permisos para la versión 8.0.
 
 **Responsable:** Adrián Arhire · Contacto: adrianarhire03@gmail.com
 
+**Independencia:** este proyecto no está afiliado, patrocinado ni respaldado por Valve Corporation. Steam y sus marcas pertenecen a Valve Corporation.
+
 ## Resumen
 
 **Ofertas a tu gusto para Steam** es una extensión local para navegadores Chromium. No tiene servidor propio, no usa inteligencia artificial de pago, no muestra publicidad y no vende datos. Los cálculos de afinidad, filtros, optimización y parecidos se ejecutan en tu navegador.
@@ -42,7 +44,7 @@ La copia de ajustes excluye las claves API, pero puede contener identificadores 
 | `notifications` | Mostrar avisos locales de ofertas y precios vigilados. |
 | `host_permissions` de Steam Store, Steam API, SteamSpy e IsThereAnyDeal | Consultar los datos públicos o de tu sesión necesarios para las funciones descritas. |
 
-No se solicita permiso de cookies. La extensión no lee cookies directamente ni modifica la wishlist de Steam: abre la ficha oficial para que decidas allí.
+No se solicita el permiso `cookies`. Algunas funciones de sesión (cuenta, biblioteca y deseados) usan la sesión de Steam abierta en el navegador para consultar esos datos; las lecturas públicas del catálogo se hacen sin cookies. La extensión no modifica la wishlist ni realiza otras escrituras en tu cuenta: las modificaciones se hacen en la ficha oficial de Steam.
 
 ## Conservación y control
 

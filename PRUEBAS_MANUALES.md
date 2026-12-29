@@ -6,13 +6,17 @@
 
 Desde la raíz, en PowerShell con Node 26 y Git en PATH, se ejecutó la suite con `node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cjs`: **251/251 pruebas superadas** y ninguna omitida. Los archivos JavaScript principales y los scripts nuevos pasaron `node --check`. La nueva prueba `tests/paquete80.test.cjs` comprueba la lista blanca de 18 archivos del paquete y que no incluya tests, scripts, `.private`, `.git`, `.commandcode` ni ZIP históricos.
 
-Se ejecutó `node scripts/empaquetar.cjs`: `steam-ofertas-8.0.zip` contiene 18 archivos (101424 bytes), SHA-256 `7e139b449e075236211c431630226194b7a7c0231aab57ac0f9fda0dc4bedb33`, con la extensión, iconos, cuatro SVG, `LEEME.md` y `PRIVACIDAD.md`; sin tests, scripts, `.private`, `.git` ni ZIP históricos.
+Se ejecutó `node scripts/empaquetar.cjs`: `steam-ofertas-8.0.zip` contiene 18 archivos (101665 bytes), SHA-256 `293e9bfb46556ad2a67deb66f2169e7cb395dfadf9076ff59252ec2204ee2023`, con la extensión, iconos, cuatro SVG, `LEEME.md` y `PRIVACIDAD.md`; sin tests, scripts, `.private`, `.git` ni ZIP históricos.
 
 Se ejecutó `node scripts/validar-navegadores.cjs --paquete` con Chrome 159.0.8154.113 y Edge 159.0.4402.78: ambos extraen el ZIP, comprueban que la lista y el contenido de cada archivo coinciden con el repositorio, que la versión del ZIP coincide con la del manifiesto y lo cargan como extensión limpia en 8.0, con versión y pie 8.0, sección de parecidos, 800/320 px, movimiento reducido y sin excepciones no capturadas. La forma `--paquete=archivo.zip` se comprueba también tras la revisión independiente.
 
 ### Rediseño visual
 
 Se revisó la interfaz en escritorio (1280 × 900) y móvil (390 × 844) antes y después del rediseño. Se mantuvieron todos los IDs, flujos y atributos accesibles; la suite (251/251), la comprobación de contraste/reflejos de diseño (0 FAIL; únicos WARN de `.wishb`/`.swbtn`, ya existentes) y la validación del ZIP en Chrome/Edge se reejecutaron, incluida la ausencia de desbordamiento a 320 px. El rediseño incluye barra lateral fija tipo consola de ofertas, marca pixel-art, navegación vertical con sección activa, cabecera móvil compacta y desplazable, bienvenida en tres pasos, esquinas rectas, marcadores pixel, cifras monoespaciadas, botones/inputs con foco visible y tarjetas de resultados refinadas.
+
+### Redacción para tienda
+
+Se precisó en `PRIVACIDAD.md` y `DISTRIBUCION.md` que no se solicita el permiso `cookies`, pero las funciones de sesión usan la sesión de Steam abierta para cuenta, biblioteca y deseados, mientras que las lecturas públicas van sin cookies. Se añadió el aviso de independencia de Valve Corporation en política, README y ficha. El paquete 8.0 se regeneró y validó en Chrome y Edge; suite 251/251.
 
 ### Informe real del propietario (28 de diciembre de 2026)
 
