@@ -1,41 +1,98 @@
 # Ofertas a tu gusto para Steam
 
-Extensión gratuita en español para Chromium de escritorio. Permite responder «Tengo 20 € y quiero jugar a algo nuevo. ¿Qué puedo comprar hoy según mis gustos?».
+Extensión gratuita en español para navegadores Chromium de escritorio que ayuda a responder: «Tengo 20 € y quiero jugar a algo nuevo. ¿Qué juegos de Steam me encajan hoy según mis gustos y mi presupuesto?».
 
-El motor local aprende de historial, actividad reciente, deseados y votos. Las tarjetas distinguen afinidad, calidad del precio y recomendación. Puedes filtrar, guardar búsquedas, comparar bibliotecas, vigilar objetivos de precio y combinar juegos por afinidad, ahorro, cantidad, variedad, calidad o duración conocida.
+Todo el procesamiento —afinidad, filtros, optimización y parecidos— ocurre en el navegador. No hay servidor propio, publicidad ni IA de pago.
 
-## Precios y avisos en el hito interno 7.6
+## Qué incluye
 
-El catálogo público se consulta sin credenciales. Si Steam solo muestra «$», la extensión contrasta cada aplicación con su ficha de precios. Un importe sin confirmar queda fuera del presupuesto y los avisos. Los packs sin divisa acreditada también quedan fuera. No se convierte dinero entre países.
+- **Perfil de gustos local** a partir del historial, la actividad reciente, la wishlist y votos reversibles. Explica por qué encaja cada juego («Encaja por…», «Se parece a…») y permite varios perfiles editables.
+- **Ofertas por país y moneda** con caché regional, precios verificados, descuentos y packs. Distingue precios gratuitos, desconocidos y datos parciales.
+- **Calidad del precio y recomendación** combinando descuento, mínimo histórico opcional de IsThereAnyDeal y afinidad.
+- **Filtros** por etiquetas incluidas/excluidas, texto, tipo estimado (Indie/AA/AAA), año, valoración, nota de prensa, cooperativo, mando, Steam Deck, idiomas, duración y más.
+- **Presupuesto** con seis estrategias: afinidad, ahorro, cantidad, variedad, calidad y duración conocida; compara la combinación con la mejor opción individual.
+- **Buscador de juegos parecidos**: escribe un juego de referencia y recomienda parecidos por etiquetas dentro del precio máximo por juego.
+- **Juegos en común** entre bibliotecas familiares o SteamID64 indicados manualmente.
+- **Vigilancia de precios** con notificaciones locales y aviso diario opcional; copias de seguridad exportables e importables.
+- **Interfaz accesible**: navegación por teclado, regiones con nombre, foco visible, soporte para zoom y 320 px, movimiento reducido y sprites pixel-art originales.
 
-Elige el país y escribe un máximo positivo con uno o dos decimales como máximo, por ejemplo 19,90. Al vigilar, ese importe se convierte en tu límite. Si una consulta queda incompleta, revisa el aviso antes de tomar una decisión. Cambiar de país requiere buscar de nuevo. Los juegos vigilados conservan su región.
+## Instalación
 
-## Instalación para desarrollo
+Requisitos: Chrome, Edge u otro navegador Chromium de escritorio. La extensión no necesita compilación, pero sí conexión para consultar Steam, SteamSpy e IsThereAnyDeal.
 
-1. Usa la carpeta del código actual. El ZIP de 6.9 es anterior a los motores actuales.
-2. En Chrome abre `chrome://extensions` o en Edge `edge://extensions`. Activa el modo de desarrollador y pulsa **Cargar descomprimida**.
-3. Selecciona la raíz que contiene manifest.json. Pulsa el icono de la extensión.
-4. Elige país e introduce 20 como precio máximo. Pulsa **Buscar ofertas** y abre **Combinar ofertas con mi presupuesto**. El límite se aplica a la suma de la cesta.
-5. Para personalizar, inicia sesión en Steam. Consulta [LEEME.md](LEEME.md) para alternativas de cuenta y filtros. La wishlist se gestiona en la ficha oficial de Steam. Repite la búsqueda para actualizar los deseados.
-
-No requiere compilación. Se necesita conexión para consultar datos externos. Node.js 26 permite ejecutar las pruebas locales desde PowerShell.
+### Desde el repositorio
 
 ```powershell
-node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cjs
-node scripts/medir-rendimiento.cjs
+git clone https://github.com/aarhire/ofertas-a-tu-gusto-para-steam.git
+```
+
+Después:
+
+1. Abre `chrome://extensions` o `edge://extensions`.
+2. Activa **Modo de desarrollador**.
+3. Pulsa **Cargar descomprimida** y selecciona la carpeta que contiene `manifest.json`.
+4. Pulsa el icono de la extensión y empieza por **Ofertas**.
+
+### Paquete limpio
+
+```powershell
 node scripts/empaquetar.cjs
 ```
 
-## Estructura y estado
+Genera `steam-ofertas-8.0.zip` solo con los archivos necesarios de la extensión, iconos, sprites, `LEEME.md` y `PRIVACIDAD.md`. El ZIP está ignorado por Git y no se sube al repositorio.
 
-app.html y app.js coordinan la interfaz. red.js comparte el transporte del catálogo y la confirmación de precios con background.js, que comprueba vigilancia y avisos. gustos.js, ofertas.js, filtros.js y optimizador.js contienen los motores. tests/ reúne pruebas de lógica e integraciones simuladas.
-
-El manifiesto declara 8.0. El hito 8.0 prepara el cierre: paquete limpio `steam-ofertas-8.0.zip` mediante `node scripts/empaquetar.cjs`, validación del ZIP con `node scripts/validar-navegadores.cjs --paquete`, y documentación de privacidad y permisos en [PRIVACIDAD.md](PRIVACIDAD.md) y [DISTRIBUCION.md](DISTRIBUCION.md). Publicar requiere una decisión expresa. El hito 7.10 añade el buscador **Juegos parecidos**: escribes un juego de referencia y recomienda juegos por etiquetas de Steam dentro del país y precio máximo actuales, estén o no de oferta, aplicando el límite a cada juego y explicando las coincidencias. El hito 7.9 consolida la validación integral en Chrome y Edge: instalación limpia, migraciones, avisos y precios públicos en cinco regiones, además de comprobar la interfaz y el movimiento reducido. Las pruebas reales con cuenta y servicios autorizados, lector de pantalla y ventanas estrechas siguen requiriendo revisión manual. El hito 7.8 facilita la primera búsqueda, mejora la accesibilidad y el teclado y añade métricas de peticiones, caché y lotes en el informe. El hito 7.7 añade cobertura de etiquetas y packs, avisos de bibliotecas parciales y comparación con la mejor opción individual. Para medir tiempos y memoria locales con un catálogo sintético ejecuta `node scripts/medir-rendimiento.cjs`. Las migraciones desde 6.9 y 7.4 conservaron los datos de prueba. Consulta [cambios](CHANGELOG.md), [hoja de ruta](ROADMAP.md) y [pruebas y límites de la validación](PRUEBAS_MANUALES.md).
-
-Si Steam cambia de cuenta, revisa el SteamID configurado y repite la búsqueda. No introduzcas secretos en nombres de perfiles o búsquedas. Las copias conservan esos textos.
-
-Las rutas y el HTML de Steam pueden cambiar. Las bibliotecas privadas y los datos incompletos limitan las recomendaciones. No se convierten divisas. La afinidad es una puntuación heurística. Los mínimos de IsThereAnyDeal pueden incluir otras tiendas. Las alarmas dependen del navegador.
+Para personalizar la experiencia, inicia sesión en Steam en el mismo navegador o configura opcionalmente SteamID64 y una API key. La wishlist se modifica siempre desde la ficha oficial de Steam; la extensión no escribe en tu cuenta.
 
 ## Privacidad
 
-Los cálculos se realizan localmente, sin servidor propio ni IA de pago. La extensión consulta Steam, SteamSpy e IsThereAnyDeal según la función. Las claves opcionales se guardan localmente sin cifrado adicional. Trata las copias como privadas porque pueden contener identificadores, gustos y listas. No compartas copias antiguas ni informes sin revisarlos.
+Los cálculos y ajustes se guardan en `chrome.storage.local`. La extensión solo consulta Steam, SteamSpy, IsThereAnyDeal y el CDN de imágenes de Steam cuando usas sus funciones; las lecturas públicas se hacen sin cookies. Las claves API opcionales se guardan localmente sin cifrado adicional.
+
+- Política de privacidad y permisos: [PRIVACIDAD.md](PRIVACIDAD.md)
+- Ficha de tienda y declaración de datos: [DISTRIBUCION.md](DISTRIBUCION.md)
+- Responsable y contacto: Adrián Arhire · adrianarhire03@gmail.com
+
+Las copias de ajustes pueden contener identificadores personales, aunque excluyen las claves API. Trátalas como privadas.
+
+## Desarrollo y pruebas
+
+Con Node.js 26 (PowerShell desde la raíz):
+
+```powershell
+node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cjs
+Get-ChildItem -File -Filter *.js | ForEach-Object {
+  node --check $_.FullName
+  if ($LASTEXITCODE -ne 0) { throw $_.Name }
+}
+node scripts/medir-rendimiento.cjs
+node scripts/empaquetar.cjs
+node scripts/validar-navegadores.cjs
+node scripts/validar-navegadores.cjs --paquete
+```
+
+El proyecto tiene actualmente **251 pruebas** locales con datos ficticios y validaciones en Chrome y Edge para instalación, migraciones, avisos, precios públicos y paquete limpio.
+
+## Arquitectura
+
+| Archivo | Responsabilidad |
+|---|---|
+| `manifest.json` | Manifest V3, versión, permisos, dominios, iconos y servicio de fondo. |
+| `app.html` | Interfaz y estilos; carga los scripts clásicos. |
+| `app.js` | Coordinación de búsqueda, estado, caché, cuenta, filtros, presupuesto y parecidos. |
+| `gustos.js` | Motor de afinidad, aprendizaje por etiquetas, votos y similitud. |
+| `ofertas.js` | Precios, monedas, descuentos, mínimos y recomendación. |
+| `red.js` | Transporte de Steam con timeouts, reintentos limitados y confirmación de precios. |
+| `filtros.js` | Normalización y cruce de características y bibliotecas. |
+| `optimizador.js` | Selección por presupuesto y mejor opción individual. |
+| `background.js` | Alarmas, notificaciones, vigilancia y aviso diario. |
+| `sprites/` | Sprites SVG originales del cargador. |
+| `tests/` | Pruebas de lógica, integración y regresiones con datos ficticios. |
+
+## Estado y documentación
+
+Versión actual del manifiesto: **8.0**. El paquete limpio está validado en Chrome y Edge; las pruebas manuales finales con cuenta real, lector de pantalla, zoom y capturas, y la publicación en tiendas, están pendientes de decisión expresa.
+
+- [LEEME.md](LEEME.md) — guía de uso en español.
+- [CHANGELOG.md](CHANGELOG.md) — cambios por hito.
+- [ROADMAP.md](ROADMAP.md) — estado y próximos pasos.
+- [PRUEBAS.md](PRUEBAS.md) — lista de pruebas manuales.
+- [PRUEBAS_MANUALES.md](PRUEBAS_MANUALES.md) — evidencia, alcance y límites de la validación.
