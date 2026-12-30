@@ -299,10 +299,13 @@ test('sin sesión se muestran ofertas públicas y votos locales sin reutilizar e
     library: [{ appid: 20, playtime_forever: 300 }], wishIds: ['2'] });
   assert.ok(state.profP.Puzzle > 0);
   ctx.authInfo = async () => null;
-  let privateCalls = 0;
-  ctx.owned = ctx.userdata = ctx.familyShared = async () => { privateCalls++; };
+  let privateCalls = 0, sessionChecks = 0;
+  ctx.owned = ctx.familyShared = async () => { privateCalls++; };
+  ctx.userdata = async () => { sessionChecks++; return { owned: [], wish: [] }; };
+  ctx.accountSteamId = async () => null;
   await ctx.run();
   assert.equal(privateCalls, 0);
+  assert.equal(sessionChecks, 1);
   assert.match(nodes.status.textContent, /No he podido detectar tu cuenta/);
   assert.deepEqual(state.profWish, []);
   assert.deepEqual(state.profP, {});

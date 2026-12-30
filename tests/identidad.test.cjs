@@ -23,6 +23,11 @@ function page() {
         const data = state.partial ?? { steamid: state.active, webapi_token: 'simulado' };
         return { ok: !state.rejected, json: async () => ({ data }), text: async () => JSON.stringify({ data }) };
       }
+      if (url.includes('/account/')) {
+        state.accountFetches = (state.accountFetches || 0) + 1;
+        if (state.offline) throw Error('fallo privado');
+        return { ok: !state.accountRejected, text: async () => state.accountHtml || '' };
+      }
       throw Error('consulta inesperada');
     }
   });
@@ -131,6 +136,45 @@ test('7.5 · cambios durante la lectura descartan datos de tienda', async () => 
   const profile = await search();
   assert.deepEqual([...profile.ownedIds], ['1']);
   assert.equal(profile.wishIds.size, 0);
+});
+
+test('sesión sin webapi_token usa userdata y el SteamID de la página de cuenta', async () => {
+  const { c, fields, state, search } = page();
+  fields.sid.value = '';
+  fields.key.value = '';
+  fields.fam.value = '';
+  state.partial = {};
+  state.accountHtml = `<a href="https://steamcommunity.com/profiles/${A}/">perfil</a>`;
+  c.userdata = async () => { state.reads++; return { owned: ['2'], wish: ['4'] }; };
+  let ownedCalls = 0;
+  c.owned = async () => { ownedCalls++; return []; };
+  const profile = await search();
+  assert.equal(profile.auth, 'sesión de Steam (sin token)');
+  assert.equal(profile.accountId, A);
+  assert.deepEqual([...profile.ownedIds].sort(), ['2']);
+  assert.equal(profile.wishIds.has('4'), true);
+  assert.equal(fields.sid.value, A);
+  assert.match(profile.famMsg, /Sesión de Steam detectada/);
+  assert.equal(state.reads, 1);
+  assert.equal(ownedCalls, 0);
+});
+
+test('sesión sin token importa la wishlist de userdata sin API key', async () => {
+  const { c, fields, state } = page();
+  fields.sid.value = '';
+  fields.key.value = '';
+  fields.fam.value = '';
+  state.partial = {};
+  state.accountHtml = `<a href="https://steamcommunity.com/profiles/${A}/">perfil</a>`;
+  c.userdata = async () => ({ owned: ['2'], wish: ['4'] });
+  c.hoverInfo = async () => ({ name: 'Juego' });
+  let written = 0;
+  c.addWatched = async rows => { written = rows.length; };
+  c.refreshWish = async () => {};
+  await c.importWishlist();
+  assert.equal(written, 1);
+  assert.match(state.message, /Importados 1 juegos/);
+  assert.equal(state.posts.length, 0);
 });
 
 // La acción final pertenece a Steam. Ninguna variante de sesión debe habilitar escrituras.

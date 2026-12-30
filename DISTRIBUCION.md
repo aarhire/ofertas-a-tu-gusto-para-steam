@@ -1,6 +1,6 @@
 # Distribución · ficha de tienda preparada
 
-Ficha de tienda para **Ofertas a tu gusto para Steam** (versión 8.0). No publicar ni enviar a revisión sin decisión expresa del propietario.
+Ficha de tienda para **Ofertas a tu gusto para Steam** (versión 8.0.1). No publicar ni enviar a revisión sin decisión expresa del propietario.
 
 ## Identidad
 
@@ -69,7 +69,7 @@ No se solicita permiso de cookies ni acceso a pestañas. Algunas funciones de se
 - [ ] Verificar que `PRIVACIDAD.md` es accesible públicamente en la URL elegida.
 - [ ] Completar el formulario de privacidad de la tienda con la declaración de datos anterior.
 - [ ] Justificar cada permiso con el texto de la tabla de permisos.
-- [ ] Subir el ZIP limpio de la versión 8.0 y comprobar que la tienda muestra la versión y el nombre correctos.
+- [ ] Subir el ZIP limpio de la versión 8.0.1 y comprobar que la tienda muestra la versión y el nombre correctos.
 - [ ] Publicar primero en modo privado/no listado y probar instalación y actualización.
 - [ ] Revisar las capturas y textos antes de enviar a revisión.
 - [ ] Decidir si se publica en Chrome Web Store, Edge Add-ons o ambos.

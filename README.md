@@ -39,7 +39,7 @@ Después:
 node scripts/empaquetar.cjs
 ```
 
-Genera `steam-ofertas-8.0.zip` solo con los archivos necesarios de la extensión, iconos, sprites, `LEEME.md` y `PRIVACIDAD.md`. El ZIP está ignorado por Git y no se sube al repositorio.
+Genera `steam-ofertas-8.0.1.zip` solo con los archivos necesarios de la extensión, iconos, sprites, `LEEME.md` y `PRIVACIDAD.md`. El ZIP está ignorado por Git y no se sube al repositorio.
 
 Para personalizar la experiencia, inicia sesión en Steam en el mismo navegador o configura opcionalmente SteamID64 y una API key. La wishlist se modifica siempre desde la ficha oficial de Steam; la extensión no escribe en tu cuenta.
 
@@ -91,7 +91,7 @@ El proyecto tiene actualmente **251 pruebas** locales con datos ficticios y vali
 
 ## Estado y documentación
 
-Versión actual del manifiesto: **8.0**. El paquete limpio está validado en Chrome y Edge; las pruebas manuales finales con cuenta real, lector de pantalla, zoom y capturas, y la publicación en tiendas, están pendientes de decisión expresa.
+Versión actual del manifiesto: **8.0.1**. Incluye la corrección para detectar la sesión de Steam cuando la tienda no entrega `webapi_token`: usa `userdata` y el SteamID de la página de cuenta para excluir juegos poseídos y leer la wishlist; para horas e historial completo se mantiene la API key opcional. El paquete limpio está validado en Chrome y Edge.
 
 - [LEEME.md](LEEME.md) — guía de uso en español.
 - [CHANGELOG.md](CHANGELOG.md) — cambios por hito.

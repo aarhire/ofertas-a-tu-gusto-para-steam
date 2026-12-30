@@ -2,6 +2,13 @@
 
 Estos hitos internos describen el código disponible. No acreditan publicaciones en tiendas.
 
+## 8.0.1 · Sesión de Steam sin token
+
+- Corrección de cuenta. Cuando `pointssummary/ajaxgetasyncconfig` devuelve `data` vacío, la extensión usa `dynamicstore/userdata` y el SteamID64 de la página `/account/` para detectar la cuenta, excluir juegos poseídos y leer la wishlist sin API key.
+- Importación de deseados. Usa la misma vía de sesión cuando no hay token ni API key, manteniendo las comprobaciones de cambio de cuenta.
+- Límites claros. El modo sin token no lee horas ni historial completo; para eso se mantiene la API key opcional. Se usan la sesión de Steam y los permisos de host ya existentes; no se añaden permisos ni dominios.
+- Pruebas. Nuevas regresiones para detección de sesión sin token e importación de wishlist; suite 253/253.
+
 ## 8.0 · Cierre y paquete limpio · Preparación técnica
 
 - Versión 8.0. El manifiesto declara 8.0 y el pie de página lo refleja; no cambian permisos, dominios, iconos ni servicio de fondo.

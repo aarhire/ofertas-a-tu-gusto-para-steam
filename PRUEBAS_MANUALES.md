@@ -1,5 +1,15 @@
 # Verificaciones del proyecto
 
+## 8.0.1 · Sesión de Steam sin token
+
+El propietario reportó que la extensión publicada 8.0 no detectaba la cuenta con la sesión de Steam abierta si no se introducían SteamID64 y API key. El informe técnico indicó `sin sesión`. Las comprobaciones en Chrome mostraron que `pointssummary/ajaxgetasyncconfig` respondía 200 con `data` vacío tanto desde la extensión como desde la propia tienda, mientras que `dynamicstore/userdata/` devolvía la biblioteca y los deseados y la página `/account/` contenía un enlace `/profiles/<SteamID64>`.
+
+Se añadió un modo de sesión sin token que obtiene el SteamID64 de `/account/`, lee `userdata` y lo usa para excluir juegos poseídos y cargar la wishlist cuando `authInfo` no devuelve `webapi_token`. No se añadieron permisos ni dominios; la API key sigue siendo opcional y necesaria para horas e historial completo. Se añadieron dos regresiones: detección de sesión sin token e importación de deseados por esa vía; también se adaptó la prueba de sesión cerrada para comprobar que se consulta `userdata` pero no se leen bibliotecas privadas.
+
+Desde la raíz se ejecutó `node --permission --allow-fs-read=. --test --test-isolation=none tests/*.test.cjs`: **253/253 pruebas superadas**. Todos los JS principales pasaron `node --check`. `node scripts/empaquetar.cjs` generó `steam-ofertas-8.0.1.zip` (18 archivos, 102086 bytes, SHA-256 `f900609d7bbdf2ed49348a561faa00f0c4360d334851ed7306e8084b8244348f`). `node scripts/validar-navegadores.cjs --paquete` validó el ZIP en Chrome 159.0.8154.113 y Edge 159.0.4402.78: versión y pie 8.0.1, sección de parecidos, 800/320 px, movimiento reducido y sin excepciones no capturadas.
+
+Queda pendiente probar en la cuenta real del propietario que una búsqueda sin API key muestra la sesión detectada, excluye los juegos poseídos y carga la wishlist; y subir la 8.0.1 a Chrome Web Store como actualización.
+
 ## 8.0 en preparación
 
 ### Regresiones, paquete y navegadores

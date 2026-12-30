@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { filesForPackage } = require('../scripts/empaquetar.cjs');
 
-test('8.0 · el paquete limpio solo incluye los archivos de la extensión y sus recursos', () => {
+test('8.0.1 · el paquete limpio solo incluye los archivos de la extensión y sus recursos', () => {
   const files = filesForPackage();
   for (const required of ['manifest.json', 'app.html', 'app.js', 'background.js', 'red.js',
     'gustos.js', 'ofertas.js', 'optimizador.js', 'filtros.js', 'LEEME.md', 'PRIVACIDAD.md',

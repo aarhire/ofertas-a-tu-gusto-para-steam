@@ -11,7 +11,7 @@ Los números identifican hitos internos. El manifiesto declara 8.0. La aprobaci�
 | 7.8 | Aprobado por el propietario en rama | Primera búsqueda guiada, métricas de rendimiento, teclado, lector de pantalla, zoom y ventanas estrechas. Ver PRUEBAS_MANUALES.md. |
 | 7.9 | En validación integral | Chrome y Edge, instalación y migración, divisas, cuentas y servicios reales autorizados, alarmas y revisión final. Automatizado completado; manual pendiente. Ver PRUEBAS_MANUALES.md. |
 | 7.10 | Aprobado por el propietario en rama | Buscador de juegos parecidos por etiquetas de Steam, con presupuesto por juego y explicación de coincidencias. Ver PRUEBAS_MANUALES.md. |
-| 8.0 | Preparación técnica completada; validación manual y publicación pendientes | Manifiesto 8.0, paquete limpio verificado en Chrome y Edge, privacidad y permisos documentados. Publicar requiere decisión expresa. Ver PRUEBAS_MANUALES.md. |
+| 8.0.1 | Sesión de Steam sin token y publicación inicial en Chrome Web Store | Manifiesto 8.0.1; detecta la cuenta con `userdata` y `/account/` cuando Steam no entrega `webapi_token`; mantiene API key opcional para horas/historial. Paquete limpio verificado en Chrome y Edge. Ver PRUEBAS_MANUALES.md. |
 
 ## P3 · Propuestas futuras pendientes de aprobación
 

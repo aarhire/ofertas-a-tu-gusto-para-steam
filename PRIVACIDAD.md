@@ -1,6 +1,6 @@
 # Privacidad y permisos · Ofertas a tu gusto para Steam
 
-Política de privacidad y explicación de permisos para la versión 8.0.
+Política de privacidad y explicación de permisos para la versión 8.0.1.
 
 **Responsable:** Adrián Arhire · Contacto: adrianarhire03@gmail.com
 

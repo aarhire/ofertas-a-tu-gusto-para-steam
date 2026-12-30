@@ -1,12 +1,12 @@
 # Chrome Web Store · guía de envío
 
-Recursos listos para la versión **8.0**. No publicar sin revisar antes la vista previa de la ficha.
+Recursos listos para la versión **8.0.1**. No publicar sin revisar antes la vista previa de la ficha.
 
 ## Archivos
 
 | Recurso | Ruta |
 |---|---|
-| Paquete | `steam-ofertas-8.0.zip` (generado con `node scripts/empaquetar.cjs`; ignorado por Git) |
+| Paquete | `steam-ofertas-8.0.1.zip` (generado con `node scripts/empaquetar.cjs`; ignorado por Git) |
 | Icono 128 × 128 | `icons/icon128.png` |
 | Captura 1 · resultados parecidos | `docs/tienda/captura-1-parecidos.png` (1280 × 800) |
 | Captura 2 · cuadrícula | `docs/tienda/captura-2-cuadricula.png` (1280 × 800) |
@@ -20,8 +20,8 @@ Las capturas usan datos públicos de Steam y votos ficticios locales de la sesi�
 
 1. Entra en el **Chrome Web Store Developer Dashboard** con la cuenta de desarrollador.
 2. Comprueba que la verificación de identidad, el contacto y la verificación en dos pasos estén completos.
-3. Pulsa **Nuevo elemento** y sube `steam-ofertas-8.0.zip`.
-4. Si el ZIP no es el último, regenéralo antes con `node scripts/empaquetar.cjs`; debe contener 18 archivos y declarar 8.0.
+3. Pulsa **Nuevo elemento** y sube `steam-ofertas-8.0.1.zip` (para actualizar la ficha ya publicada, usa **Paquete → Subir paquete nuevo**).
+4. Si el ZIP no es el último, regenéralo antes con `node scripts/empaquetar.cjs`; debe contener 18 archivos y declarar 8.0.1.
 
 ## 2. Ficha de la tienda
 

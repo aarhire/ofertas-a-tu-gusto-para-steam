@@ -341,6 +341,25 @@ async function sessionData(sid, session, job) {
   const data = await userdata(job);
   return (await authInfo(job))?.steamid === sid ? data : null;
 }
+async function accountSteamId(job) {
+  try {
+    const r = await fetch('https://store.steampowered.com/account/',
+      { ...request(job), credentials: 'include', redirect: 'error', cache: 'no-store' });
+    if (!r.ok) return null;
+    const html = await r.text();
+    const m = /\/profiles\/(\d{17})(?=[/?"']|$)/.exec(html) || /"steamid"\s*:\s*"(\d{17})"/i.exec(html);
+    return m ? m[1] : null;
+  } catch (e) {
+    return null;
+  }
+}
+// Algunas cuentas no reciben webapi_token, pero userdata y la página de cuenta siguen usando la sesión.
+async function sessionInfo(job) {
+  const data = await userdata(job);
+  if (!data) return null;
+  const sid = await accountSteamId(job);
+  return sid ? { data, sid } : null;
+}
 async function familyShared(sid, cred, job, owners) {   // biblioteca familiar detectada sola
   if (!cred.token) return [];
   try {
@@ -1656,6 +1675,15 @@ async function buildContext(job) {
     cred = { token: au.token };
     $('sid').value = sid;
   }
+  if (!cred) {
+    const fallback = await sessionInfo(job);
+    check(job);
+    if (fallback && (!sid || sid === fallback.sid)) {
+      sid = fallback.sid;
+      cred = { session: true, data: fallback.data };
+      $('sid').value = sid;
+    }
+  }
   const configured = $('fam').value.split(/[\s,;]+/).filter(Boolean);
   const fam = [...new Set(configured.filter(f => f !== sid))];
   if (fam.some(f => !/^\d{17}$/.test(f))) throw new Error('Los SteamID64 de la familia deben tener 17 dígitos y separarse con comas.');
@@ -1666,14 +1694,19 @@ async function buildContext(job) {
   let unavailable = false;
   const compare = job?.type === 'common';
   const owners = compare && !configured.length ? new Map() : null;
-  const [lib, session, shared] = cred ? await Promise.all([
-    owned(sid, cred, job).catch(() => { unavailable = true; return []; }), sessionData(sid, au, job), familyShared(sid, cred, job, owners)
-  ]) : [[], null, []];
+  let lib = [], session = null, shared = [];
+  if (cred?.session) session = cred.data;
+  else if (cred) {
+    [lib, session, shared] = await Promise.all([
+      owned(sid, cred, job).catch(() => { unavailable = true; return []; }), sessionData(sid, au, job), familyShared(sid, cred, job, owners)
+    ]);
+  }
   check(job);
   const ud = session || { owned: [], wish: [] };
   const ownedIds = new Set(lib.map(g => String(g.appid)));
   ud.owned.forEach(id => ownedIds.add(id));
   let famMsg = unavailable ? ' No se pudo leer la biblioteca. Revisa la sesión, la clave o la privacidad. Pueden aparecer juegos que ya tienes.' : '';
+  if (cred?.session) famMsg = ' Sesión de Steam detectada. Puedes excluir juegos poseídos y usar tu wishlist; para leer horas e historial completo añade tu API key.';
   if (!cred) famMsg = ' No he podido detectar tu cuenta. Puedes explorar con valoraciones locales. Inicia sesión en Steam y vuelve a buscar para excluir juegos que ya tienes.';
   if (sid && !session) famMsg += ' Sesión sin verificar para esta cuenta. Se han omitido los datos de la tienda. Revisa el SteamID y vuelve a buscar.';
   const sharedIds = [...new Set((Array.isArray(shared) ? shared : []).map(String))]
@@ -1682,7 +1715,7 @@ async function buildContext(job) {
   else if (shared?.failed) famMsg += ' No se pudo consultar la biblioteca familiar automática.';
   let others = owners ? [...owners.values()] : [];
   let familyFails = 0, familyEmpty = 0;
-  if (cred && fam.length && !(compare && unavailable)) {
+  if (cred && !cred.session && fam.length && !(compare && unavailable)) {
     status('Leyendo bibliotecas de tu familia…');
     const f = await familyOwned(fam, cred, job);
     check(job);
@@ -1735,7 +1768,7 @@ async function buildContext(job) {
   check(job);
   const libTop = played.filter(g => g.name && Number.isFinite(g.playtime_forever))
     .map(g => ({ name: g.name, hours: Math.round(g.playtime_forever / 60), tags: cache[g.appid]?.tags || {} }));
-  const auth = !cred ? 'sin sesión' : cred.token ? 'sesión de Steam (sin API key)' : 'API key';
+  const auth = !cred ? 'sin sesión' : cred.session ? 'sesión de Steam (sin token)' : cred.token ? 'sesión de Steam (sin API key)' : 'API key';
   return { auth, accountId: session ? sid : null, lib: libTop, wishIds,
     sample, ...Gustos.learn(sample, cache, selectedProfile()), ownedIds, famMsg };
 }
@@ -2420,9 +2453,17 @@ async function importWishlist() {
     status('Leyendo tu wishlist de Steam…');
     const configured = $('sid').value.trim(), key = $('key').value.trim();
     const au = await authInfo();
-    const sid = configured || au?.steamid;
+    let sid = configured || au?.steamid;
     let ids = (await sessionData(sid, au))?.wish || [];
-    const fromSession = ids.length > 0;
+    let fromSession = ids.length > 0;
+    if (!ids.length && !key && !au) {
+      const fallback = await sessionInfo();
+      if (fallback && (!sid || sid === fallback.sid) && (!configured || configured === fallback.sid)) {
+        sid = fallback.sid;
+        ids = fallback.data.wish;
+        fromSession = ids.length > 0;
+      }
+    }
     if (!ids.length) {
       if (configured && /^\d{17}$/.test(sid)) {
         try {
@@ -2445,7 +2486,9 @@ async function importWishlist() {
       additions.push({ cc: region, id, name: name || `Juego ${id}`, img: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/capsule_184x69.jpg`, target });
       status(`Importando wishlist… ${++k}/${fresh.length}`);
     });
-    if ((fromSession && (await authInfo())?.steamid !== sid) || configured !== $('sid').value.trim())
+    if ((fromSession && au && (await authInfo())?.steamid !== sid) ||
+        (fromSession && !au && sid && (await accountSteamId()) !== sid) ||
+        configured !== $('sid').value.trim())
       throw new Error('Cambió la cuenta o la sesión. Vuelve a importar.');
     if (cc !== region) throw new Error('Cambió el país. Comprueba el límite y vuelve a importar.');
     await addWatched(additions); await refreshWish();

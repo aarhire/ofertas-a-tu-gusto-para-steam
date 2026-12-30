@@ -1,8 +1,9 @@
 # Lista de pruebas para testers
 
-## Revisión de 8.0
+## Revisión de 8.0.1
 
-- [ ] Descomprime `steam-ofertas-8.0.zip` en una carpeta vacía y cárgala en Chrome y Edge: debe mostrar versión 8.0, sin errores en la consola, y conservar bienvenida, carga, búsqueda y parecidos.
+- [ ] Descomprime `steam-ofertas-8.0.1.zip` en una carpeta vacía y cárgala en Chrome y Edge: debe mostrar versión 8.0.1, sin errores en la consola, y conservar bienvenida, carga, búsqueda y parecidos.
+- [ ] Con la sesión de Steam abierta en Chrome, sin API key ni SteamID64, una búsqueda debe detectar la cuenta mediante `userdata` y `/account/`; revisa que excluya poseídos, cargue la wishlist y avise de que las horas completas requieren API key.
 - [ ] Actualiza desde una carpeta anterior descomprimiendo el ZIP nuevo encima y recargando la extensión: deben conservarse ajustes, búsquedas guardadas, ocultos, votos y vigilancia.
 - [ ] Comprueba que el ZIP solo contiene los archivos de la extensión, iconos, sprites, `LEEME.md` y `PRIVACIDAD.md`; no debe incluir tests, scripts locales, `.private`, `.git` ni ZIP históricos.
 - [ ] Lee `PRIVACIDAD.md` y confirma que los permisos (`storage`, `alarms`, `notifications` y los cuatro dominios) coinciden con lo explicado.
